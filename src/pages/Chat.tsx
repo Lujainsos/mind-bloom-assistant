@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Heart, Send, Clock, ArrowLeft, Menu, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
 import mascotImg from "@/assets/mascot.jpg";
 
 type Message = {
@@ -15,12 +14,27 @@ type Message = {
 };
 
 const SESSION_LIMIT_MINUTES = 25;
+const CHAT_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gemini-chat`;
+const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 const welcomeMessage: Message = {
   id: "welcome",
   role: "assistant",
   content: "Hi there! 💜 I'm MindEase, your mental wellness companion. I'm here to listen and support you. How are you feeling today?",
   timestamp: new Date(),
+};
+
+const getErrorReply = (status: number, data: { error?: string; code?: string; retryAfter?: number } | null) => {
+  if (status === 429 || data?.code === "quota_exceeded") {
+    const waitTime = typeof data?.retryAfter === "number" ? ` Please wait about ${data.retryAfter} seconds and try again.` : " Please wait a bit and try again.";
+    return `I'm getting a lot of requests right now, so I need a short pause.${waitTime} 💜`;
+  }
+
+  if (data?.code === "invalid_api_key") {
+    return "My AI connection needs to be updated before I can reply again. 💜";
+  }
+
+  return "I'm having trouble connecting right now. Please try again in a moment. 💜";
 };
 
 const Chat = () => {
@@ -69,23 +83,27 @@ const Chat = () => {
     setIsTyping(true);
 
     try {
-      // Send conversation history (excluding welcome meta) to edge function
-      const historyForAI = updatedMessages
-        .filter((m) => m.id !== "welcome" || m.role === "assistant")
-        .map((m) => ({ role: m.role, content: m.content }));
+      const historyForAI = updatedMessages.map((m) => ({ role: m.role, content: m.content }));
 
-      const { data, error } = await supabase.functions.invoke("gemini-chat", {
-        body: { messages: historyForAI },
+      const response = await fetch(CHAT_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${PUBLISHABLE_KEY}`,
+          apikey: PUBLISHABLE_KEY,
+        },
+        body: JSON.stringify({ messages: historyForAI }),
       });
 
-      const reply = error ? "I'm having trouble connecting right now. Please try again in a moment. 💜" : data.reply;
+      const data = await response.json().catch(() => null);
 
       const botMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: reply,
+        content: response.ok && data?.reply ? data.reply : getErrorReply(response.status, data),
         timestamp: new Date(),
       };
+
       setMessages((prev) => [...prev, botMsg]);
     } catch {
       setMessages((prev) => [
@@ -106,8 +124,7 @@ const Chat = () => {
 
   return (
     <div className="h-screen flex bg-background">
-      {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 fixed md:relative z-40 w-72 h-full bg-card border-r flex flex-col transition-transform`}>
+      <div className={`${sidebarOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 fixed md:relative z-40 w-72 h-full bg-card border-r flex flex-col transition-transform`}>
         <div className="p-4 border-b flex items-center gap-3">
           <img src={mascotImg} alt="MindEase" className="w-10 h-10 rounded-full object-cover" />
           <div>
@@ -122,14 +139,12 @@ const Chat = () => {
           <div className="bg-muted rounded-xl p-3">
             <p className="text-xs font-medium text-muted-foreground mb-1">Current Session</p>
             <div className="flex items-center gap-2">
-              <Clock className={`h-4 w-4 ${timeLeft < 300 ? 'text-destructive' : 'text-primary'}`} />
-              <span className={`font-display font-bold text-lg ${timeLeft < 300 ? 'text-destructive' : 'text-foreground'}`}>
+              <Clock className={`h-4 w-4 ${timeLeft < 300 ? "text-destructive" : "text-primary"}`} />
+              <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>
                 {formatTime(timeLeft)}
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {isSessionExpired ? "Session ended" : "remaining"}
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">{isSessionExpired ? "Session ended" : "remaining"}</p>
           </div>
           {isSessionExpired && (
             <Link to="/pricing">
@@ -146,7 +161,6 @@ const Chat = () => {
         </div>
       </div>
 
-      {/* Chat Area */}
       <div className="flex-1 flex flex-col">
         <div className="h-14 border-b flex items-center px-4 gap-3">
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground">
@@ -157,9 +171,7 @@ const Chat = () => {
           </Button>
           <Heart className="h-5 w-5 text-primary fill-primary" />
           <span className="font-display font-bold text-foreground">MindEase Session</span>
-          <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">
-            {formatTime(timeLeft)}
-          </span>
+          <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">{formatTime(timeLeft)}</span>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -171,14 +183,14 @@ const Chat = () => {
                 animate={{ opacity: 1, y: 0 }}
                 className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
               >
-                <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
-                  msg.role === "user"
-                    ? "bg-primary text-primary-foreground rounded-br-md"
-                    : "bg-muted text-foreground rounded-bl-md"
-                }`}>
+                <div
+                  className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
+                    msg.role === "user" ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted text-foreground rounded-bl-md"
+                  }`}
+                >
                   <p className="text-sm leading-relaxed">{msg.content}</p>
                   <p className={`text-[10px] mt-1 ${msg.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                    {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </p>
                 </div>
               </motion.div>
@@ -189,8 +201,8 @@ const Chat = () => {
               <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
                 <div className="flex gap-1">
                   <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-pulse-soft" />
-                  <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-pulse-soft" style={{ animationDelay: '0.2s' }} />
-                  <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-pulse-soft" style={{ animationDelay: '0.4s' }} />
+                  <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-pulse-soft" style={{ animationDelay: "0.2s" }} />
+                  <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-pulse-soft" style={{ animationDelay: "0.4s" }} />
                 </div>
               </div>
             </div>
@@ -202,9 +214,7 @@ const Chat = () => {
           <div className="p-4 border-t text-center">
             <p className="text-muted-foreground text-sm mb-3">Your free session has ended.</p>
             <Link to="/pricing">
-              <Button className="font-display font-bold shadow-soft">
-                Upgrade for Unlimited Sessions — $9.99/mo
-              </Button>
+              <Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button>
             </Link>
           </div>
         ) : (
