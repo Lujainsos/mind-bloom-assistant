@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, LogOut, Menu, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Heart, Send, Clock, ArrowLeft, Menu, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { supabase } from "@/integrations/supabase/client";
 import mascotImg from "@/assets/mascot.jpg";
 
 type Message = {
@@ -30,6 +31,7 @@ const Chat = () => {
   const [timeLeft, setTimeLeft] = useState(SESSION_LIMIT_MINUTES * 60);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -50,9 +52,9 @@ const Chat = () => {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || timeLeft === 0) return;
+    if (!input.trim() || timeLeft === 0 || isTyping) return;
 
     const userMsg: Message = {
       id: Date.now().toString(),
@@ -60,21 +62,44 @@ const Chat = () => {
       content: input.trim(),
       timestamp: new Date(),
     };
-    setMessages((prev) => [...prev, userMsg]);
+
+    const updatedMessages = [...messages, userMsg];
+    setMessages(updatedMessages);
     setInput("");
     setIsTyping(true);
 
-    // Simulated response - will be replaced with AI API
-    setTimeout(() => {
+    try {
+      // Send conversation history (excluding welcome meta) to edge function
+      const historyForAI = updatedMessages
+        .filter((m) => m.id !== "welcome" || m.role === "assistant")
+        .map((m) => ({ role: m.role, content: m.content }));
+
+      const { data, error } = await supabase.functions.invoke("gemini-chat", {
+        body: { messages: historyForAI },
+      });
+
+      const reply = error ? "I'm having trouble connecting right now. Please try again in a moment. 💜" : data.reply;
+
       const botMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: "Thank you for sharing that with me. I hear you, and your feelings are completely valid. Can you tell me more about what's been on your mind?",
+        content: reply,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, botMsg]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: "Something went wrong. I'm still here for you — please try again. 💜",
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+    }
   };
 
   const isSessionExpired = timeLeft === 0;
@@ -115,11 +140,9 @@ const Chat = () => {
           )}
         </div>
         <div className="p-4 border-t">
-          <Link to="/">
-            <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground">
-              <LogOut className="h-4 w-4" /> Sign Out
-            </Button>
-          </Link>
+          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-4 w-4" /> Back to Home
+          </Button>
         </div>
       </div>
 
@@ -129,6 +152,9 @@ const Chat = () => {
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground">
             <Menu className="h-5 w-5" />
           </button>
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
           <Heart className="h-5 w-5 text-primary fill-primary" />
           <span className="font-display font-bold text-foreground">MindEase Session</span>
           <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">
