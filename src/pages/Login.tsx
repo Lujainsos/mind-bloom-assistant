@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Mail, Lock, User } from "lucide-react";
+import { Heart, Mail, Lock, User, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 const Login = () => {
   const [searchParams] = useSearchParams();
@@ -13,12 +16,65 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string; name?: string }>({});
   const navigate = useNavigate();
+  const { user, isReady } = useAuth();
+  const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isReady && user) {
+      navigate("/chat", { replace: true });
+    }
+  }, [isReady, user, navigate]);
+
+  const validate = () => {
+    const newErrors: typeof errors = {};
+    if (!email.trim()) newErrors.email = "Email is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) newErrors.email = "Invalid email address";
+    if (!password) newErrors.password = "Password is required";
+    else if (password.length < 6) newErrors.password = "Password must be at least 6 characters";
+    if (isSignup && !name.trim()) newErrors.name = "Name is required";
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Will be connected to auth later
-    navigate("/chat");
+    if (!validate()) return;
+    setLoading(true);
+
+    try {
+      if (isSignup) {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { full_name: name.trim() },
+            emailRedirectTo: window.location.origin,
+          },
+        });
+        if (error) throw error;
+        toast({
+          title: "Account created!",
+          description: "Please check your email to verify your account before logging in.",
+        });
+        setIsSignup(false);
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
+        navigate("/chat");
+      }
+    } catch (error: any) {
+      const message = error?.message || "Something went wrong";
+      toast({ title: "Error", description: message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -59,10 +115,16 @@ const Login = () => {
                     id="name"
                     placeholder="Your name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => { setName(e.target.value); setErrors(p => ({ ...p, name: undefined })); }}
                     className="pl-10"
+                    disabled={loading}
                   />
                 </div>
+                {errors.name && (
+                  <p className="text-destructive text-xs flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" /> {errors.name}
+                  </p>
+                )}
               </div>
             )}
             <div className="space-y-2">
@@ -74,10 +136,16 @@ const Login = () => {
                   type="email"
                   placeholder="you@example.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setErrors(p => ({ ...p, email: undefined })); }}
                   className="pl-10"
+                  disabled={loading}
                 />
               </div>
+              {errors.email && (
+                <p className="text-destructive text-xs flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" /> {errors.email}
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password" className="font-medium text-sm">Password</Label>
@@ -85,23 +153,38 @@ const Login = () => {
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10"
+                  onChange={(e) => { setPassword(e.target.value); setErrors(p => ({ ...p, password: undefined })); }}
+                  className="pl-10 pr-10"
+                  disabled={loading}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
+              {errors.password && (
+                <p className="text-destructive text-xs flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" /> {errors.password}
+                </p>
+              )}
             </div>
-            <Button type="submit" className="w-full font-display font-bold shadow-soft">
-              {isSignup ? "Create Account" : "Log In"}
+            <Button type="submit" className="w-full font-display font-bold shadow-soft" disabled={loading}>
+              {loading ? "Please wait..." : isSignup ? "Create Account" : "Log In"}
             </Button>
           </form>
 
           <div className="mt-6 text-center">
             <button
-              onClick={() => setIsSignup(!isSignup)}
+              onClick={() => { setIsSignup(!isSignup); setErrors({}); }}
               className="text-sm text-muted-foreground hover:text-primary transition-colors"
+              disabled={loading}
             >
               {isSignup ? "Already have an account? Log in" : "Don't have an account? Sign up"}
             </button>
