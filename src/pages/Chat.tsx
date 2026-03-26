@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
 
@@ -46,6 +47,7 @@ const Chat = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { signOut } = useAuth();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -154,9 +156,12 @@ const Chat = () => {
             </Link>
           )}
         </div>
-        <div className="p-4 border-t">
+        <div className="p-4 border-t space-y-2">
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
+          </Button>
+          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-destructive" onClick={async () => { await signOut(); navigate("/login"); }}>
+            <LogOut className="h-4 w-4" /> Log Out
           </Button>
         </div>
       </div>

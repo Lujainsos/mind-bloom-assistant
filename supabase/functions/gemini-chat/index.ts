@@ -29,35 +29,15 @@ type ChatMessage = {
   content: string;
 };
 
-const parseRetryDelay = (details: unknown): number | null => {
-  if (!Array.isArray(details)) return null;
-
-  for (const detail of details) {
-    if (
-      detail &&
-      typeof detail === "object" &&
-      "@type" in detail &&
-      detail["@type"] === "type.googleapis.com/google.rpc.RetryInfo" &&
-      "retryDelay" in detail &&
-      typeof detail.retryDelay === "string"
-    ) {
-      const parsed = Number.parseInt(detail.retryDelay.replace(/s$/, ""), 10);
-      return Number.isNaN(parsed) ? null : parsed;
-    }
-  }
-
-  return null;
-};
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY")?.trim();
-    if (!GEMINI_API_KEY) {
-      return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured", code: "missing_api_key" }), {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY")?.trim();
+    if (!LOVABLE_API_KEY) {
+      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured", code: "missing_api_key" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -76,74 +56,37 @@ serve(async (req) => {
       .filter((msg: ChatMessage) => msg?.content?.trim())
       .slice(-MAX_CONTEXT_MESSAGES);
 
-    const geminiContents = [
-      { role: "user", parts: [{ text: SYSTEM_PROMPT }] },
-      {
-        role: "model",
-        parts: [{
-          text: "I understand. I am MindEase, a compassionate mental health support companion. I will stay on topic, be empathetic, and keep responses concise.",
-        }],
-      },
+    const apiMessages = [
+      { role: "system", content: SYSTEM_PROMPT },
       ...recentMessages.map((msg: ChatMessage) => ({
-        role: msg.role === "assistant" ? "model" : "user",
-        parts: [{ text: msg.content }],
+        role: msg.role,
+        content: msg.content,
       })),
     ];
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: geminiContents,
-          generationConfig: {
-            maxOutputTokens: MAX_OUTPUT_TOKENS,
-            temperature: 0.7,
-            topP: 0.9,
-          },
-          safetySettings: [
-            { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
-            { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
-            { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-            { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
-          ],
-        }),
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
       },
-    );
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash",
+        messages: apiMessages,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        temperature: 0.7,
+      }),
+    });
 
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("Gemini API error:", JSON.stringify(data));
+      console.error("AI Gateway error:", JSON.stringify(data));
 
-      const providerError = data?.error;
-      const retryAfter = parseRetryDelay(providerError?.details);
-
-      if (response.status === 429 || providerError?.status === "RESOURCE_EXHAUSTED") {
+      if (response.status === 429) {
         return new Response(
-          JSON.stringify({
-            error: "AI quota exceeded. Please wait a moment and try again.",
-            code: "quota_exceeded",
-            retryAfter,
-          }),
-          {
-            status: 429,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          },
-        );
-      }
-
-      if (response.status === 400 && providerError?.status === "INVALID_ARGUMENT") {
-        return new Response(
-          JSON.stringify({
-            error: "Gemini API key is invalid or not enabled for this project.",
-            code: "invalid_api_key",
-          }),
-          {
-            status: 500,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          },
+          JSON.stringify({ error: "Rate limited. Please wait and try again.", code: "quota_exceeded" }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
 
@@ -153,7 +96,7 @@ serve(async (req) => {
       });
     }
 
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm here for you. Could you tell me more about how you're feeling?";
+    const reply = data.choices?.[0]?.message?.content || "I'm here for you. Could you tell me more about how you're feeling?";
 
     return new Response(JSON.stringify({ reply }), {
       status: 200,
@@ -166,10 +109,7 @@ serve(async (req) => {
         error: error instanceof Error ? error.message : "Unknown error",
         code: "internal_error",
       }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
 });
