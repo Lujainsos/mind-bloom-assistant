@@ -298,8 +298,21 @@ const Chat = () => {
             <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button></Link>
           </div>
         ) : (
-          <form onSubmit={handleSend} className="p-4 border-t flex gap-3">
-            <Input value={input} onChange={e => setInput(e.target.value)} placeholder="Share what's on your mind..." className="flex-1" disabled={isTyping} />
+          <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
+            {micSupported && (
+              <Button
+                type="button"
+                size="icon"
+                variant={isListening ? "destructive" : "outline"}
+                onClick={toggleMic}
+                disabled={isTyping}
+                className="shrink-0"
+                title={isListening ? "Stop recording" : "Start voice input"}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+            )}
+            <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
         )}
