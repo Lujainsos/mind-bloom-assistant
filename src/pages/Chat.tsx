@@ -57,6 +57,12 @@ const Chat = () => {
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
 
+  const handleVoiceResult = useCallback((text: string) => {
+    setInput(prev => (prev ? prev + " " + text : text));
+  }, []);
+
+  const { isListening, isSupported: micSupported, toggle: toggleMic } = useSpeechRecognition(handleVoiceResult);
+
   // Load conversations list
   const loadConversations = useCallback(async () => {
     if (!user) return;
