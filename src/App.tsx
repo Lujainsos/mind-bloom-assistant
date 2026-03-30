@@ -11,6 +11,7 @@ import Chat from "./pages/Chat";
 import Pricing from "./pages/Pricing";
 import HowItWorks from "./pages/HowItWorks";
 import NotFound from "./pages/NotFound";
+import ResetPassword from "./pages/ResetPassword";
 
 const queryClient = new QueryClient();
 
