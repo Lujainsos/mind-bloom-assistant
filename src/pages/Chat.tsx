@@ -1,17 +1,25 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   timestamp: Date;
+};
+
+type Conversation = {
+  id: string;
+  title: string;
+  created_at: string;
 };
 
 const SESSION_LIMIT_MINUTES = 25;
@@ -30,11 +38,7 @@ const getErrorReply = (status: number, data: { error?: string; code?: string; re
     const waitTime = typeof data?.retryAfter === "number" ? ` Please wait about ${data.retryAfter} seconds and try again.` : " Please wait a bit and try again.";
     return `I'm getting a lot of requests right now, so I need a short pause.${waitTime} 💜`;
   }
-
-  if (data?.code === "invalid_api_key") {
-    return "My AI connection needs to be updated before I can reply again. 💜";
-  }
-
+  if (data?.code === "invalid_api_key") return "My AI connection needs to be updated before I can reply again. 💜";
   return "I'm having trouble connecting right now. Please try again in a moment. 💜";
 };
 
@@ -45,15 +49,54 @@ const Chat = () => {
   const [sessionStart] = useState(new Date());
   const [timeLeft, setTimeLeft] = useState(SESSION_LIMIT_MINUTES * 60);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { user, session, signOut } = useAuth();
+  const { toast } = useToast();
+
+  // Load conversations list
+  const loadConversations = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("conversations")
+      .select("id, title, created_at")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false });
+    if (data) setConversations(data);
+  }, [user]);
+
+  // Load messages for a conversation
+  const loadMessages = useCallback(async (conversationId: string) => {
+    const { data } = await supabase
+      .from("messages")
+      .select("id, role, content, created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true });
+    if (data && data.length > 0) {
+      setMessages([
+        welcomeMessage,
+        ...data.map((m: any) => ({
+          id: m.id,
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          timestamp: new Date(m.created_at),
+        })),
+      ]);
+    } else {
+      setMessages([welcomeMessage]);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadConversations();
+  }, [loadConversations]);
 
   useEffect(() => {
     const timer = setInterval(() => {
       const elapsed = Math.floor((Date.now() - sessionStart.getTime()) / 1000);
-      const remaining = Math.max(0, SESSION_LIMIT_MINUTES * 60 - elapsed);
-      setTimeLeft(remaining);
+      setTimeLeft(Math.max(0, SESSION_LIMIT_MINUTES * 60 - elapsed));
     }, 1000);
     return () => clearInterval(timer);
   }, [sessionStart]);
@@ -68,55 +111,87 @@ const Chat = () => {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
+  const createNewConversation = async () => {
+    if (!user) return null;
+    const { data, error } = await supabase
+      .from("conversations")
+      .insert({ user_id: user.id, title: "New Session" })
+      .select("id")
+      .single();
+    if (error || !data) {
+      toast({ title: "Error", description: "Could not create conversation", variant: "destructive" });
+      return null;
+    }
+    await loadConversations();
+    return data.id;
+  };
+
+  const saveMessage = async (conversationId: string, role: "user" | "assistant", content: string) => {
+    await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
+  };
+
+  const startNewChat = async () => {
+    setMessages([welcomeMessage]);
+    setActiveConversationId(null);
+    setSidebarOpen(false);
+  };
+
+  const selectConversation = async (conv: Conversation) => {
+    setActiveConversationId(conv.id);
+    await loadMessages(conv.id);
+    setSidebarOpen(false);
+  };
+
+  const deleteConversation = async (convId: string) => {
+    await supabase.from("conversations").delete().eq("id", convId);
+    if (activeConversationId === convId) startNewChat();
+    await loadConversations();
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || timeLeft === 0 || isTyping) return;
 
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      role: "user",
-      content: input.trim(),
-      timestamp: new Date(),
-    };
+    let convId = activeConversationId;
+    if (!convId) {
+      convId = await createNewConversation();
+      if (!convId) return;
+      setActiveConversationId(convId);
+      // Update title with first message snippet
+      const title = input.trim().slice(0, 50) || "New Session";
+      await supabase.from("conversations").update({ title }).eq("id", convId);
+      loadConversations();
+    }
 
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim(), timestamp: new Date() };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setInput("");
     setIsTyping(true);
 
-    try {
-      const historyForAI = updatedMessages.map((m) => ({ role: m.role, content: m.content }));
+    await saveMessage(convId, "user", userMsg.content);
 
+    try {
+      const historyForAI = updatedMessages.filter(m => m.id !== "welcome").map(m => ({ role: m.role, content: m.content }));
       const response = await fetch(CHAT_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${PUBLISHABLE_KEY}`,
+          Authorization: `Bearer ${session?.access_token || PUBLISHABLE_KEY}`,
           apikey: PUBLISHABLE_KEY,
         },
         body: JSON.stringify({ messages: historyForAI }),
       });
-
       const data = await response.json().catch(() => null);
-
-      const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: response.ok && data?.reply ? data.reply : getErrorReply(response.status, data),
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
+      const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
+      const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
+      setMessages(prev => [...prev, botMsg]);
+      await saveMessage(convId, "assistant", botContent);
+      await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content: "Something went wrong. I'm still here for you — please try again. 💜",
-          timestamp: new Date(),
-        },
-      ]);
+      const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
+      await saveMessage(convId, "assistant", fallback);
     } finally {
       setIsTyping(false);
     }
@@ -126,37 +201,45 @@ const Chat = () => {
 
   return (
     <div className="h-screen flex bg-background">
+      {/* Sidebar */}
       <div className={`${sidebarOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 fixed md:relative z-40 w-72 h-full bg-card border-r flex flex-col transition-transform`}>
         <div className="p-4 border-b flex items-center gap-3">
           <img src={mascotImg} alt="MindEase" className="w-10 h-10 rounded-full object-cover" />
-          <div>
+          <div className="flex-1 min-w-0">
             <h2 className="font-display font-bold text-foreground">MindEase</h2>
-            <p className="text-xs text-muted-foreground">Your therapy companion</p>
+            <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden ml-auto text-muted-foreground">
-            <X className="h-5 w-5" />
-          </button>
+          <button onClick={() => setSidebarOpen(false)} className="md:hidden text-muted-foreground"><X className="h-5 w-5" /></button>
         </div>
-        <div className="flex-1 p-4 space-y-3">
-          <div className="bg-muted rounded-xl p-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Current Session</p>
+
+        <div className="p-3">
+          <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={startNewChat}>
+            <Plus className="h-4 w-4" /> New Chat
+          </Button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 space-y-1">
+          {conversations.map(conv => (
+            <div key={conv.id} className={`group flex items-center gap-2 rounded-lg px-3 py-2 text-sm cursor-pointer transition-colors ${activeConversationId === conv.id ? "bg-primary/10 text-primary" : "hover:bg-muted text-foreground"}`}>
+              <button className="flex-1 text-left truncate flex items-center gap-2" onClick={() => selectConversation(conv)}>
+                <MessageSquare className="h-4 w-4 shrink-0" />
+                <span className="truncate">{conv.title}</span>
+              </button>
+              <button onClick={() => deleteConversation(conv.id)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="p-3 border-t">
+          <div className="bg-muted rounded-xl p-3 mb-3">
+            <p className="text-xs font-medium text-muted-foreground mb-1">Session Timer</p>
             <div className="flex items-center gap-2">
               <Clock className={`h-4 w-4 ${timeLeft < 300 ? "text-destructive" : "text-primary"}`} />
-              <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>
-                {formatTime(timeLeft)}
-              </span>
+              <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>{formatTime(timeLeft)}</span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{isSessionExpired ? "Session ended" : "remaining"}</p>
           </div>
-          {isSessionExpired && (
-            <Link to="/pricing">
-              <Button className="w-full font-display font-bold shadow-soft" size="sm">
-                Upgrade for Unlimited
-              </Button>
-            </Link>
-          )}
-        </div>
-        <div className="p-4 border-t space-y-2">
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Button>
@@ -166,14 +249,10 @@ const Chat = () => {
         </div>
       </div>
 
+      {/* Main chat area */}
       <div className="flex-1 flex flex-col">
         <div className="h-14 border-b flex items-center px-4 gap-3">
-          <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground">
-            <Menu className="h-5 w-5" />
-          </button>
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+          <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
           <Heart className="h-5 w-5 text-primary fill-primary" />
           <span className="font-display font-bold text-foreground">MindEase Session</span>
           <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">{formatTime(timeLeft)}</span>
@@ -181,18 +260,9 @@ const Chat = () => {
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <AnimatePresence initial={false}>
-            {messages.map((msg) => (
-              <motion.div
-                key={msg.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                <div
-                  className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
-                    msg.role === "user" ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted text-foreground rounded-bl-md"
-                  }`}
-                >
+            {messages.map(msg => (
+              <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${msg.role === "user" ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted text-foreground rounded-bl-md"}`}>
                   <p className="text-sm leading-relaxed">{msg.content}</p>
                   <p className={`text-[10px] mt-1 ${msg.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                     {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -218,22 +288,12 @@ const Chat = () => {
         {isSessionExpired ? (
           <div className="p-4 border-t text-center">
             <p className="text-muted-foreground text-sm mb-3">Your free session has ended.</p>
-            <Link to="/pricing">
-              <Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button>
-            </Link>
+            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button></Link>
           </div>
         ) : (
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3">
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Share what's on your mind..."
-              className="flex-1"
-              disabled={isTyping}
-            />
-            <Button type="submit" size="icon" disabled={!input.trim() || isTyping}>
-              <Send className="h-4 w-4" />
-            </Button>
+            <Input value={input} onChange={e => setInput(e.target.value)} placeholder="Share what's on your mind..." className="flex-1" disabled={isTyping} />
+            <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
         )}
       </div>
