@@ -180,7 +180,36 @@ const Login = () => {
             </Button>
           </form>
 
-          <div className="mt-6 text-center">
+          {!isSignup && (
+            <div className="mt-4 text-center">
+              <button
+                onClick={async () => {
+                  if (!email.trim()) {
+                    setErrors({ email: "Enter your email first to reset password" });
+                    return;
+                  }
+                  setLoading(true);
+                  try {
+                    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+                      redirectTo: `${window.location.origin}/reset-password`,
+                    });
+                    if (error) throw error;
+                    toast({ title: "Check your email", description: "We sent a password reset link to your email." });
+                  } catch (err: any) {
+                    toast({ title: "Error", description: err?.message || "Could not send reset email", variant: "destructive" });
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                className="text-sm text-primary hover:underline"
+                disabled={loading}
+              >
+                Forgot your password?
+              </button>
+            </div>
+          )}
+
+          <div className="mt-4 text-center">
             <button
               onClick={() => { setIsSignup(!isSignup); setErrors({}); }}
               className="text-sm text-muted-foreground hover:text-primary transition-colors"
