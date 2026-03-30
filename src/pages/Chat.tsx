@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 
 type Message = {
   id: string;
