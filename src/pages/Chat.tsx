@@ -1,14 +1,13 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 
 type Message = {
   id: string;
@@ -56,12 +55,6 @@ const Chat = () => {
   const navigate = useNavigate();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
-
-  const handleVoiceResult = useCallback((text: string) => {
-    setInput(prev => (prev ? prev + " " + text : text));
-  }, []);
-
-  const { isListening, isSupported: micSupported, toggle: toggleMic } = useSpeechRecognition(handleVoiceResult);
 
   // Load conversations list
   const loadConversations = useCallback(async () => {
@@ -298,21 +291,8 @@ const Chat = () => {
             <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button></Link>
           </div>
         ) : (
-          <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
-            {micSupported && (
-              <Button
-                type="button"
-                size="icon"
-                variant={isListening ? "destructive" : "outline"}
-                onClick={toggleMic}
-                disabled={isTyping}
-                className="shrink-0"
-                title={isListening ? "Stop recording" : "Start voice input"}
-              >
-                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </Button>
-            )}
-            <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
+          <form onSubmit={handleSend} className="p-4 border-t flex gap-3">
+            <Input value={input} onChange={e => setInput(e.target.value)} placeholder="Share what's on your mind..." className="flex-1" disabled={isTyping} />
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
         )}
