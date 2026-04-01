@@ -67,7 +67,7 @@ const Login = () => {
           password,
         });
         if (error) throw error;
-        navigate("/chat");
+        // Navigation handled by useEffect watching user state
       }
     } catch (error: any) {
       const message = error?.message || "Something went wrong";
