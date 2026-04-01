@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 const MAX_CONTEXT_MESSAGES = 6;
-const MAX_OUTPUT_TOKENS = 180;
+const MAX_OUTPUT_TOKENS = 1024;
 
 const SYSTEM_PROMPT = `You are a compassionate, empathetic, and professional therapist assistant called MindEase.
 
