@@ -22,35 +22,16 @@ export function useSpeechRecognition(onResult: (text: string) => void) {
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
     recognition.interimResults = false;
-    recognition.continuous = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          const transcript = event.results[i][0]?.transcript?.trim();
-          if (transcript) onResult(transcript);
-        }
-      }
+      const transcript = event.results[0]?.[0]?.transcript;
+      if (transcript) onResult(transcript);
     };
 
-    recognition.onend = () => {
-      // Browser may auto-stop continuous recognition — restart if user hasn't clicked stop
-      if (recognitionRef.current === recognition) {
-        try {
-          recognition.start();
-        } catch {
-          setIsListening(false);
-          recognitionRef.current = null;
-        }
-      }
-    };
-
-    recognition.onerror = (e: any) => {
-      if (e.error === "no-speech") return;
-      setIsListening(false);
-      recognitionRef.current = null;
-    };
+    recognition.onend = () => setIsListening(false);
+    recognition.onerror = () => setIsListening(false);
 
     recognitionRef.current = recognition;
     recognition.start();
@@ -58,10 +39,8 @@ export function useSpeechRecognition(onResult: (text: string) => void) {
   }, [isSupported, isListening, onResult]);
 
   const stop = useCallback(() => {
-    const rec = recognitionRef.current;
-    recognitionRef.current = null;
+    recognitionRef.current?.stop();
     setIsListening(false);
-    rec?.stop();
   }, []);
 
   return { isListening, isSupported, start, stop, toggle: isListening ? stop : start };
