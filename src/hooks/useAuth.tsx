@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext, ReactNode, useRef } from "react";
+import { useState, useEffect, createContext, useContext, ReactNode, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
 
@@ -20,63 +20,51 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const sessionRef = useRef<Session | null>(null);
-  const gotInitialSession = useRef(false);
+  const mountedRef = useRef(true);
+  const initRef = useRef(false);
 
   useEffect(() => {
-    // Set up listener FIRST (Supabase recommended order)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, newSession) => {
-        console.log("[Auth]", event, !!newSession);
+    // Prevent double-init from HMR / StrictMode
+    if (initRef.current) return;
+    initRef.current = true;
+    mountedRef.current = true;
 
-        if (event === "SIGNED_OUT") {
-          sessionRef.current = null;
-          setSession(null);
-          setUser(null);
-          return;
-        }
-
-        // For INITIAL_SESSION, let getSession handle it to avoid race
-        if (event === "INITIAL_SESSION") {
-          return;
-        }
-
-        // Don't clear a valid session on failed token refresh
-        if (!newSession && sessionRef.current) {
-          return;
-        }
-
-        if (newSession) {
-          sessionRef.current = newSession;
-          setSession(newSession);
-          setUser(newSession.user);
-          if (!gotInitialSession.current) {
-            gotInitialSession.current = true;
-            setIsReady(true);
-          }
-        }
-      }
-    );
-
-    // Then get existing session
+    // 1. Get the current session first — this is the source of truth
     supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (s) {
-        sessionRef.current = s;
-        setSession(s);
-        setUser(s.user);
-      }
-      gotInitialSession.current = true;
+      if (!mountedRef.current) return;
+      setSession(s);
+      setUser(s?.user ?? null);
       setIsReady(true);
     });
 
+    // 2. Listen for future changes only (skip INITIAL_SESSION)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, newSession) => {
+        if (!mountedRef.current) return;
+
+        // Skip initial — getSession handles it
+        if (event === "INITIAL_SESSION") return;
+
+        // Skip token refreshes entirely — they don't change the user
+        // and the cascade of TOKEN_REFRESHED events is what kills the session
+        if (event === "TOKEN_REFRESHED") return;
+
+        // Handle real auth changes: SIGNED_IN, SIGNED_OUT, PASSWORD_RECOVERY, USER_UPDATED
+        setSession(newSession);
+        setUser(newSession?.user ?? null);
+        setIsReady(true);
+      }
+    );
+
     return () => {
+      mountedRef.current = false;
       subscription.unsubscribe();
     };
   }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-  };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, session, isReady, signOut }}>
