@@ -20,39 +20,52 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isReady, setIsReady] = useState(false);
-  const initializedRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+  const gotInitialSession = useRef(false);
 
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
-    // Set up listener FIRST
+    // Set up listener FIRST (Supabase recommended order)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, newSession) => {
-        // Ignore token refresh failures — don't clear a valid session
-        if (event === "TOKEN_REFRESHED" && !newSession && session) {
-          return;
-        }
-        // Only clear user on explicit sign-out
+        console.log("[Auth]", event, !!newSession);
+
         if (event === "SIGNED_OUT") {
+          sessionRef.current = null;
           setSession(null);
           setUser(null);
           return;
         }
+
+        // For INITIAL_SESSION, let getSession handle it to avoid race
+        if (event === "INITIAL_SESSION") {
+          return;
+        }
+
+        // Don't clear a valid session on failed token refresh
+        if (!newSession && sessionRef.current) {
+          return;
+        }
+
         if (newSession) {
+          sessionRef.current = newSession;
           setSession(newSession);
           setUser(newSession.user);
+          if (!gotInitialSession.current) {
+            gotInitialSession.current = true;
+            setIsReady(true);
+          }
         }
-        setIsReady(true);
       }
     );
 
     // Then get existing session
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       if (s) {
+        sessionRef.current = s;
         setSession(s);
         setUser(s.user);
       }
+      gotInitialSession.current = true;
       setIsReady(true);
     });
 
