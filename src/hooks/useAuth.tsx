@@ -24,23 +24,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let mounted = true;
 
-    const init = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!mounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsReady(true);
-    };
-    init();
-
+    // Set up listener FIRST (recommended by Supabase to avoid race conditions)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (_event, newSession) => {
         if (!mounted) return;
-        setSession(session);
-        setUser(session?.user ?? null);
-        setIsReady(true);
+        setSession(newSession);
+        setUser(newSession?.user ?? null);
+        if (!isReady) setIsReady(true);
       }
     );
+
+    // Then check for existing session
+    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      if (!mounted) return;
+      setSession(currentSession);
+      setUser(currentSession?.user ?? null);
+      setIsReady(true);
+    });
 
     return () => {
       mounted = false;
