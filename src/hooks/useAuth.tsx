@@ -22,6 +22,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isReady, setIsReady] = useState(false);
   const mountedRef = useRef(true);
   const initRef = useRef(false);
+  const sessionRef = useRef<Session | null>(null);
+
+  const syncAuthState = useCallback((nextSession: Session | null) => {
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+    setUser(nextSession?.user ?? null);
+  }, []);
 
   useEffect(() => {
     // Prevent double-init from HMR / StrictMode
@@ -29,38 +36,57 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     initRef.current = true;
     mountedRef.current = true;
 
-    // 1. Get the current session first — this is the source of truth
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!mountedRef.current) return;
-      setSession(s);
-      setUser(s?.user ?? null);
-      setIsReady(true);
-    });
-
-    // 2. Listen for future changes only (skip INITIAL_SESSION)
+    // 1. Subscribe first so a successful login can't be missed and then overwritten
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, newSession) => {
         if (!mountedRef.current) return;
 
-        // Skip initial — getSession handles it
-        if (event === "INITIAL_SESSION") return;
+        if (event === "TOKEN_REFRESHED") {
+          if (newSession) {
+            sessionRef.current = newSession;
+          }
+          return;
+        }
 
-        // Skip token refreshes entirely — they don't change the user
-        // and the cascade of TOKEN_REFRESHED events is what kills the session
-        if (event === "TOKEN_REFRESHED") return;
+        if (event === "INITIAL_SESSION") {
+          if (newSession) {
+            syncAuthState(newSession);
+            setIsReady(true);
+          }
+          return;
+        }
 
-        // Handle real auth changes: SIGNED_IN, SIGNED_OUT, PASSWORD_RECOVERY, USER_UPDATED
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
+        if (event === "SIGNED_OUT") {
+          syncAuthState(null);
+          setIsReady(true);
+          return;
+        }
+
+        if (!newSession && sessionRef.current) {
+          return;
+        }
+
+        syncAuthState(newSession);
         setIsReady(true);
       }
     );
+
+    // 2. Hydrate from storage without letting an older null snapshot clobber a fresh login
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (!mountedRef.current) return;
+
+      if (s || !sessionRef.current) {
+        syncAuthState(s);
+      }
+
+      setIsReady(true);
+    });
 
     return () => {
       mountedRef.current = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [syncAuthState]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();

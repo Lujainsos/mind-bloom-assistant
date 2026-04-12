@@ -62,12 +62,15 @@ const Login = () => {
         });
         setIsSignup(false);
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (error) throw error;
-        // Navigation handled by useEffect watching user state
+
+        if (data.session) {
+          navigate("/chat", { replace: true });
+        }
       }
     } catch (error: any) {
       const message = error?.message || "Something went wrong";

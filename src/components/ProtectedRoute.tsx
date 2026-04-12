@@ -2,7 +2,8 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, isReady } = useAuth();
+  const { user, session, isReady } = useAuth();
+  const activeUser = user ?? session?.user ?? null;
 
   if (!isReady) {
     return (
@@ -12,7 +13,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  if (!user) {
+  if (!activeUser) {
     return <Navigate to="/login" replace />;
   }
 
