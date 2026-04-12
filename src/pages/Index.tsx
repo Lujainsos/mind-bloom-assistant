@@ -1,10 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { MessageCircle, Shield, Clock, Brain, Sparkles, Heart } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import mascotImg from "@/assets/mascot.jpg";
 import landscapeImg from "@/assets/landscape.jpg";
+import { useAuth } from "@/hooks/useAuth";
 
 const features = [
   { icon: MessageCircle, title: "24/7 Support", description: "Chat anytime you need someone to talk to, day or night." },
@@ -14,6 +15,12 @@ const features = [
 ];
 
 const Index = () => {
+  const { user, session, isReady } = useAuth();
+
+  if (isReady && (user ?? session?.user)) {
+    return <Navigate to="/chat" replace />;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
