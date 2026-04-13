@@ -1,8 +1,14 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, Heart, Sparkles } from "lucide-react";
+import { Check, Heart, Sparkles, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
+import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
+import { useToast } from "@/hooks/use-toast";
+import { useEffect, useCallback } from "react";
+
+const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
 const plans = [
   {
@@ -17,7 +23,6 @@ const plans = [
       "Safe & private space",
     ],
     cta: "Start Free",
-    href: "/login?signup=true",
     highlighted: false,
   },
   {
@@ -34,12 +39,58 @@ const plans = [
       "Progress tracking",
     ],
     cta: "Subscribe Now",
-    href: "/login?signup=true",
     highlighted: true,
   },
 ];
 
+declare global {
+  interface Window {
+    Paddle?: any;
+  }
+}
+
 const Pricing = () => {
+  const { user } = useAuth();
+  const { isPremium, loading } = useProfile();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (document.getElementById("paddle-js")) return;
+    const script = document.createElement("script");
+    script.id = "paddle-js";
+    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+    script.async = true;
+    script.onload = () => {
+      window.Paddle?.Environment?.set("sandbox");
+      window.Paddle?.Initialize({
+        token: "test_a38e3ac1a1e9c43e0b5e55cd1dc", // Paddle client-side token (publishable, safe to expose)
+      });
+    };
+    document.head.appendChild(script);
+  }, []);
+
+  const handleCheckout = useCallback(() => {
+    if (!user) {
+      toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
+      return;
+    }
+
+    if (!window.Paddle) {
+      toast({ title: "Loading...", description: "Payment system is loading. Try again in a moment." });
+      return;
+    }
+
+    window.Paddle.Checkout.open({
+      items: [{ priceId: PADDLE_PRICE_ID, quantity: 1 }],
+      customData: { user_id: user.id },
+      customer: { email: user.email },
+      settings: {
+        successUrl: `${window.location.origin}/chat?upgraded=true`,
+        allowLogout: false,
+      },
+    });
+  }, [user, toast]);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -58,6 +109,18 @@ const Pricing = () => {
               Invest in your mental wellness. Cancel anytime.
             </p>
           </motion.div>
+
+          {isPremium && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8"
+            >
+              <Sparkles className="h-6 w-6 text-primary mx-auto mb-2" />
+              <p className="font-display font-bold text-foreground">You're a Premium member! 💜</p>
+              <p className="text-muted-foreground text-sm">Enjoy unlimited sessions and deep insights.</p>
+            </motion.div>
+          )}
 
           <div className="grid md:grid-cols-2 gap-8">
             {plans.map((plan, i) => (
@@ -95,15 +158,36 @@ const Pricing = () => {
                     </li>
                   ))}
                 </ul>
-                <Link to={plan.href}>
-                  <Button
-                    className="w-full font-display font-bold shadow-soft"
-                    variant={plan.highlighted ? "secondary" : "default"}
-                    size="lg"
-                  >
-                    {plan.cta}
-                  </Button>
-                </Link>
+                {plan.highlighted ? (
+                  isPremium ? (
+                    <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
+                      Current Plan
+                    </Button>
+                  ) : loading ? (
+                    <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading...
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full font-display font-bold shadow-soft"
+                      variant="secondary"
+                      size="lg"
+                      onClick={handleCheckout}
+                    >
+                      {plan.cta}
+                    </Button>
+                  )
+                ) : (
+                  <Link to={user ? "/chat" : "/login?signup=true"}>
+                    <Button
+                      className="w-full font-display font-bold shadow-soft"
+                      variant="default"
+                      size="lg"
+                    >
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                )}
               </motion.div>
             ))}
           </div>

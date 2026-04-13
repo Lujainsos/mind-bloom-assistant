@@ -9,6 +9,7 @@ import mascotImg from "@/assets/mascot.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useProfile } from "@/hooks/useProfile";
 
 type Message = {
   id: string;
