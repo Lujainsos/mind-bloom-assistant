@@ -24,7 +24,7 @@ type Conversation = {
   created_at: string;
 };
 
-const SESSION_LIMIT_MINUTES = 25;
+const SESSION_LIMIT_MINUTES = 25; // free users only
 const CHAT_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gemini-chat`;
 const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
@@ -57,6 +57,7 @@ const Chat = () => {
   const navigate = useNavigate();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
+  const { isPremium } = useProfile();
 
   const handleVoiceResult = useCallback((text: string) => {
     setInput(prev => (prev ? prev + " " + text : text));
@@ -102,12 +103,13 @@ const Chat = () => {
   }, [loadConversations]);
 
   useEffect(() => {
+    if (isPremium) return; // no timer for premium
     const timer = setInterval(() => {
       const elapsed = Math.floor((Date.now() - sessionStart.getTime()) / 1000);
       setTimeLeft(Math.max(0, SESSION_LIMIT_MINUTES * 60 - elapsed));
     }, 1000);
     return () => clearInterval(timer);
-  }, [sessionStart]);
+  }, [sessionStart, isPremium]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -205,7 +207,7 @@ const Chat = () => {
     }
   };
 
-  const isSessionExpired = timeLeft === 0;
+  const isSessionExpired = !isPremium && timeLeft === 0;
 
   return (
     <div className="h-screen flex bg-background">
