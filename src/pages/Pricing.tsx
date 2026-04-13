@@ -6,7 +6,8 @@ import Navbar from "@/components/Navbar";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
@@ -43,52 +44,40 @@ const plans = [
   },
 ];
 
-declare global {
-  interface Window {
-    Paddle?: any;
-  }
-}
-
 const Pricing = () => {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { isPremium, loading } = useProfile();
   const { toast } = useToast();
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
 
-  useEffect(() => {
-    if (document.getElementById("paddle-js")) return;
-    const script = document.createElement("script");
-    script.id = "paddle-js";
-    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
-    script.async = true;
-    script.onload = () => {
-      window.Paddle?.Environment?.set("sandbox");
-      window.Paddle?.Initialize({
-        token: "test_a38e3ac1a1e9c43e0b5e55cd1dc", // Paddle client-side token (publishable, safe to expose)
-      });
-    };
-    document.head.appendChild(script);
-  }, []);
-
-  const handleCheckout = useCallback(() => {
+  const handleCheckout = useCallback(async () => {
     if (!user) {
       toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
       return;
     }
 
-    if (!window.Paddle) {
-      toast({ title: "Loading...", description: "Payment system is loading. Try again in a moment." });
-      return;
-    }
+    setCheckoutLoading(true);
+    try {
+      const response = await supabase.functions.invoke("paddle-checkout", {
+        body: {
+          user_id: user.id,
+          email: user.email,
+          price_id: PADDLE_PRICE_ID,
+          return_url: `${window.location.origin}/chat?upgraded=true`,
+        },
+      });
 
-    window.Paddle.Checkout.open({
-      items: [{ priceId: PADDLE_PRICE_ID, quantity: 1 }],
-      customData: { user_id: user.id },
-      customer: { email: user.email },
-      settings: {
-        successUrl: `${window.location.origin}/chat?upgraded=true`,
-        allowLogout: false,
-      },
-    });
+      if (response.error || !response.data?.checkout_url) {
+        throw new Error(response.error?.message || "Could not create checkout");
+      }
+
+      window.location.href = response.data.checkout_url;
+    } catch (err: any) {
+      console.error("Checkout error:", err);
+      toast({ title: "Checkout failed", description: err.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setCheckoutLoading(false);
+    }
   }, [user, toast]);
 
   return (
@@ -163,27 +152,20 @@ const Pricing = () => {
                     <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
                       Current Plan
                     </Button>
-                  ) : loading ? (
-                    <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading...
-                    </Button>
                   ) : (
                     <Button
                       className="w-full font-display font-bold shadow-soft"
                       variant="secondary"
                       size="lg"
                       onClick={handleCheckout}
+                      disabled={loading || checkoutLoading}
                     >
-                      {plan.cta}
+                      {checkoutLoading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</> : plan.cta}
                     </Button>
                   )
                 ) : (
                   <Link to={user ? "/chat" : "/login?signup=true"}>
-                    <Button
-                      className="w-full font-display font-bold shadow-soft"
-                      variant="default"
-                      size="lg"
-                    >
+                    <Button className="w-full font-display font-bold shadow-soft" variant="default" size="lg">
                       {plan.cta}
                     </Button>
                   </Link>
