@@ -243,13 +243,20 @@ const Chat = () => {
         </div>
 
         <div className="p-3 border-t">
-          <div className="bg-muted rounded-xl p-3 mb-3">
-            <p className="text-xs font-medium text-muted-foreground mb-1">Session Timer</p>
-            <div className="flex items-center gap-2">
-              <Clock className={`h-4 w-4 ${timeLeft < 300 ? "text-destructive" : "text-primary"}`} />
-              <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>{formatTime(timeLeft)}</span>
+          {isPremium ? (
+            <div className="bg-primary/10 rounded-xl p-3 mb-3">
+              <p className="text-xs font-medium text-primary mb-1">Premium</p>
+              <p className="font-display font-bold text-sm text-primary">Unlimited Sessions 💜</p>
             </div>
-          </div>
+          ) : (
+            <div className="bg-muted rounded-xl p-3 mb-3">
+              <p className="text-xs font-medium text-muted-foreground mb-1">Session Timer</p>
+              <div className="flex items-center gap-2">
+                <Clock className={`h-4 w-4 ${timeLeft < 300 ? "text-destructive" : "text-primary"}`} />
+                <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>{formatTime(timeLeft)}</span>
+              </div>
+            </div>
+          )}
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Button>
