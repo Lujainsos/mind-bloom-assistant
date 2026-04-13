@@ -1,0 +1,101 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, paddle-signature",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const body = await req.json();
+    const eventType = body?.event_type;
+
+    console.log("Paddle webhook received:", eventType);
+
+    if (!eventType) {
+      return new Response(JSON.stringify({ error: "No event_type" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseAdmin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
+
+    const customData = body?.data?.custom_data;
+    const userId = customData?.user_id;
+
+    if (!userId) {
+      console.log("No user_id in custom_data, skipping");
+      return new Response(JSON.stringify({ ok: true, skipped: true }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const subscriptionId = body?.data?.id;
+    const customerId = body?.data?.customer_id;
+
+    if (
+      eventType === "subscription.activated" ||
+      eventType === "subscription.updated" ||
+      eventType === "subscription.resumed"
+    ) {
+      const status = body?.data?.status;
+      const plan = status === "active" || status === "trialing" ? "premium" : "free";
+
+      console.log(`Updating user ${userId} to plan: ${plan}`);
+
+      const { error } = await supabaseAdmin
+        .from("profiles")
+        .update({
+          plan,
+          paddle_subscription_id: subscriptionId,
+          paddle_customer_id: customerId,
+        })
+        .eq("user_id", userId);
+
+      if (error) {
+        console.error("Error updating profile:", error);
+        return new Response(JSON.stringify({ error: "Failed to update profile" }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    if (
+      eventType === "subscription.canceled" ||
+      eventType === "subscription.paused"
+    ) {
+      console.log(`Downgrading user ${userId} to free`);
+
+      const { error } = await supabaseAdmin
+        .from("profiles")
+        .update({ plan: "free" })
+        .eq("user_id", userId);
+
+      if (error) {
+        console.error("Error downgrading profile:", error);
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (error) {
+    console.error("Webhook error:", error);
+    return new Response(
+      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});

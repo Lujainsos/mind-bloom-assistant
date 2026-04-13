@@ -1,8 +1,15 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, Heart, Sparkles } from "lucide-react";
+import { Check, Heart, Sparkles, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
+import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
+import { useToast } from "@/hooks/use-toast";
+import { useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
 const plans = [
   {
@@ -17,7 +24,6 @@ const plans = [
       "Safe & private space",
     ],
     cta: "Start Free",
-    href: "/login?signup=true",
     highlighted: false,
   },
   {
@@ -34,12 +40,46 @@ const plans = [
       "Progress tracking",
     ],
     cta: "Subscribe Now",
-    href: "/login?signup=true",
     highlighted: true,
   },
 ];
 
 const Pricing = () => {
+  const { user, session } = useAuth();
+  const { isPremium, loading } = useProfile();
+  const { toast } = useToast();
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+
+  const handleCheckout = useCallback(async () => {
+    if (!user) {
+      toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
+      return;
+    }
+
+    setCheckoutLoading(true);
+    try {
+      const response = await supabase.functions.invoke("paddle-checkout", {
+        body: {
+          user_id: user.id,
+          email: user.email,
+          price_id: PADDLE_PRICE_ID,
+          return_url: `${window.location.origin}/chat?upgraded=true`,
+        },
+      });
+
+      if (response.error || !response.data?.checkout_url) {
+        throw new Error(response.error?.message || "Could not create checkout");
+      }
+
+      window.location.href = response.data.checkout_url;
+    } catch (err: any) {
+      console.error("Checkout error:", err);
+      toast({ title: "Checkout failed", description: err.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setCheckoutLoading(false);
+    }
+  }, [user, toast]);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -58,6 +98,18 @@ const Pricing = () => {
               Invest in your mental wellness. Cancel anytime.
             </p>
           </motion.div>
+
+          {isPremium && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8"
+            >
+              <Sparkles className="h-6 w-6 text-primary mx-auto mb-2" />
+              <p className="font-display font-bold text-foreground">You're a Premium member! 💜</p>
+              <p className="text-muted-foreground text-sm">Enjoy unlimited sessions and deep insights.</p>
+            </motion.div>
+          )}
 
           <div className="grid md:grid-cols-2 gap-8">
             {plans.map((plan, i) => (
@@ -95,15 +147,29 @@ const Pricing = () => {
                     </li>
                   ))}
                 </ul>
-                <Link to={plan.href}>
-                  <Button
-                    className="w-full font-display font-bold shadow-soft"
-                    variant={plan.highlighted ? "secondary" : "default"}
-                    size="lg"
-                  >
-                    {plan.cta}
-                  </Button>
-                </Link>
+                {plan.highlighted ? (
+                  isPremium ? (
+                    <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
+                      Current Plan
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full font-display font-bold shadow-soft"
+                      variant="secondary"
+                      size="lg"
+                      onClick={handleCheckout}
+                      disabled={loading || checkoutLoading}
+                    >
+                      {checkoutLoading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</> : plan.cta}
+                    </Button>
+                  )
+                ) : (
+                  <Link to={user ? "/chat" : "/login?signup=true"}>
+                    <Button className="w-full font-display font-bold shadow-soft" variant="default" size="lg">
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                )}
               </motion.div>
             ))}
           </div>
