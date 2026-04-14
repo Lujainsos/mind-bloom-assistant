@@ -295,16 +295,42 @@ const Chat = () => {
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <AnimatePresence initial={false}>
-            {messages.map(msg => (
-              <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${msg.role === "user" ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted text-foreground rounded-bl-md"}`}>
-                  <p className="text-sm leading-relaxed">{msg.content}</p>
-                  <p className={`text-[10px] mt-1 ${msg.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                    {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
+            {messages.map(msg => {
+              const isReflectionCard = msg.role === "assistant" && msg.content.includes("**💜 Reflection Card**");
+              const hasUpgradeHint = !isPremium && msg.role === "assistant" && /\bPremium\b/i.test(msg.content);
+
+              return (
+                <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
+                    isReflectionCard
+                      ? "bg-gradient-card border border-primary/20 shadow-card rounded-bl-md"
+                      : msg.role === "user"
+                        ? "bg-primary text-primary-foreground rounded-br-md"
+                        : "bg-muted text-foreground rounded-bl-md"
+                  }`}>
+                    <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                      {msg.content.split(/(\*\*[^*]+\*\*)/).map((part, i) => {
+                        if (part.startsWith("**") && part.endsWith("**")) {
+                          return <strong key={i} className="font-bold">{part.slice(2, -2)}</strong>;
+                        }
+                        return <span key={i}>{part}</span>;
+                      })}
+                    </div>
+                    {hasUpgradeHint && (
+                      <button
+                        onClick={() => navigate("/pricing")}
+                        className="mt-2 text-xs text-primary hover:underline font-medium"
+                      >
+                        Learn about Premium →
+                      </button>
+                    )}
+                    <p className={`text-[10px] mt-1 ${msg.role === "user" ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                      {msg.timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
           {isTyping && (
             <div className="flex justify-start">
