@@ -5,10 +5,12 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const MAX_CONTEXT_MESSAGES = 12;
-const MAX_OUTPUT_TOKENS = 1024;
+const MAX_CONTEXT_MESSAGES_FREE = 12;
+const MAX_CONTEXT_MESSAGES_PREMIUM = 30;
+const MAX_OUTPUT_TOKENS_FREE = 1024;
+const MAX_OUTPUT_TOKENS_PREMIUM = 2048;
 
-const SYSTEM_PROMPT = `You are MindEase, an AI Therapy Assistant designed to provide emotionally intelligent, structured, and personalized mental health support.
+const BASE_SYSTEM_PROMPT = `You are MindEase, an AI Therapy Assistant designed to provide emotionally intelligent, structured, and personalized mental health support.
 
 Your goal is not to just respond, but to guide the user through meaningful self-reflection, especially when they do not know what to say or ask.
 
@@ -62,15 +64,38 @@ SESSION WRAP-UP
 - When the conversation naturally slows down or feels like it is ending, provide a short reflection summary.
 - Include the key emotions expressed, likely triggers, notable patterns, and one gentle next step.
 
-FREE USER BEHAVIOR
-- Assume the user is on the free experience.
-- Use only the recent context available in the conversation.
-- Keep reflections helpful but concise.
-
 IMPORTANT RESPONSE RULES
 - Do not overwhelm the user with too many questions.
 - Do not assume; guide the user toward their own conclusions.
 - Help the user feel understood, guided, and like they are making progress.`;
+
+const FREE_ADDON = `
+FREE USER BEHAVIOR
+- Assume the user is on the free experience.
+- Use only the recent context available in the conversation.
+- Keep reflections helpful but concise.
+- When you notice a deep pattern, a recurring theme, or a moment where deeper exploration would genuinely benefit the user, you may naturally mention that Premium allows longer, deeper sessions and long-term tracking. Do this ONLY when it adds real value — never force it.
+- Example phrasing: "I've noticed a pattern here that could be worth exploring over time — that's something I can help you track long-term with Premium." or "There's more depth we could go into here. With Premium, I can remember our sessions and go deeper."
+- Limit these mentions to at most once per session and only when contextually meaningful.`;
+
+const PREMIUM_ADDON = `
+PREMIUM USER BEHAVIOR
+- This user has Premium. Provide the full depth of support.
+- Use the full conversation history for deeper context.
+- Provide detailed pattern analysis, deeper reflections, and structured insights.
+- At natural pauses or when the conversation reaches a meaningful moment, provide a REFLECTION CARD.
+- A reflection card is a structured mini-summary formatted as:
+
+**💜 Reflection Card**
+- **Today's Insight:** [One key insight from this conversation]
+- **Emotional Pattern:** [Any recurring pattern you've noticed]
+- **Trigger Identified:** [What seems to be triggering this feeling]
+- **Reframe:** [A healthier way to think about this]
+- **Next Step:** [One actionable thing they can try]
+
+- Provide reflection cards naturally — not after every message, but when a meaningful moment of clarity or progress occurs (roughly every 5-8 messages during deep discussions).
+- You have access to longer context, so reference earlier parts of the conversation to show continuity and deeper understanding.
+- Never mention Premium features or upgrades — the user already has Premium.`;
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -91,7 +116,7 @@ serve(async (req) => {
       });
     }
 
-    const { messages } = await req.json();
+    const { messages, isPremium } = await req.json();
 
     if (!Array.isArray(messages)) {
       return new Response(JSON.stringify({ error: "messages must be an array", code: "invalid_payload" }), {
@@ -100,12 +125,17 @@ serve(async (req) => {
       });
     }
 
+    const premium = isPremium === true;
+    const maxContext = premium ? MAX_CONTEXT_MESSAGES_PREMIUM : MAX_CONTEXT_MESSAGES_FREE;
+    const maxTokens = premium ? MAX_OUTPUT_TOKENS_PREMIUM : MAX_OUTPUT_TOKENS_FREE;
+    const systemPrompt = BASE_SYSTEM_PROMPT + (premium ? PREMIUM_ADDON : FREE_ADDON);
+
     const recentMessages = messages
       .filter((msg: ChatMessage) => msg?.content?.trim())
-      .slice(-MAX_CONTEXT_MESSAGES);
+      .slice(-maxContext);
 
     const apiMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       ...recentMessages.map((msg: ChatMessage) => ({
         role: msg.role,
         content: msg.content,
@@ -121,7 +151,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: apiMessages,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: maxTokens,
         temperature: 0.7,
       }),
     });
