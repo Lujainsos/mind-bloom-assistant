@@ -208,7 +208,7 @@ const Chat = () => {
           Authorization: `Bearer ${session?.access_token || PUBLISHABLE_KEY}`,
           apikey: PUBLISHABLE_KEY,
         },
-        body: JSON.stringify({ messages: historyForAI }),
+        body: JSON.stringify({ messages: historyForAI, isPremium }),
       });
       const data = await response.json().catch(() => null);
       const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
