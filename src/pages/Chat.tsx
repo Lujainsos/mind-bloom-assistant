@@ -103,6 +103,23 @@ const Chat = () => {
     loadConversations();
   }, [loadConversations]);
 
+  // Auto-send initial prompt from Home page session starters
+  const initialPromptSent = useRef(false);
+  useEffect(() => {
+    const prompt = (location.state as any)?.initialPrompt;
+    if (prompt && !initialPromptSent.current) {
+      initialPromptSent.current = true;
+      setInput(prompt);
+      // Clear location state so refresh doesn't re-send
+      window.history.replaceState({}, document.title);
+      // Trigger send after a tick so input is set
+      setTimeout(() => {
+        const form = document.querySelector("form");
+        form?.requestSubmit();
+      }, 100);
+    }
+  }, [location.state]);
+
   useEffect(() => {
     if (isPremium) return; // no timer for premium
     const timer = setInterval(() => {
