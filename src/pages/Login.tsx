@@ -25,7 +25,7 @@ const Login = () => {
 
   useEffect(() => {
     if (isReady && user) {
-      navigate("/chat", { replace: true });
+      navigate("/home", { replace: true });
     }
   }, [isReady, user, navigate]);
 
@@ -69,7 +69,7 @@ const Login = () => {
         if (error) throw error;
 
         if (data.session) {
-          navigate("/chat", { replace: true });
+          navigate("/home", { replace: true });
         }
       }
     } catch (error: any) {
