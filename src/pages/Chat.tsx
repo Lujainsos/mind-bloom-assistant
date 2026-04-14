@@ -55,6 +55,7 @@ const Chat = () => {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
   const { isPremium } = useProfile();
@@ -257,7 +258,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
+          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/home")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Button>
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-destructive" onClick={async () => { await signOut(); navigate("/login"); }}>
