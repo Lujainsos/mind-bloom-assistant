@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import mascotImg from "@/assets/mascot.jpg";
@@ -55,6 +55,7 @@ const Chat = () => {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
   const { isPremium } = useProfile();
@@ -101,6 +102,23 @@ const Chat = () => {
   useEffect(() => {
     loadConversations();
   }, [loadConversations]);
+
+  // Auto-send initial prompt from Home page session starters
+  const initialPromptSent = useRef(false);
+  useEffect(() => {
+    const prompt = (location.state as any)?.initialPrompt;
+    if (prompt && !initialPromptSent.current) {
+      initialPromptSent.current = true;
+      setInput(prompt);
+      // Clear location state so refresh doesn't re-send
+      window.history.replaceState({}, document.title);
+      // Trigger send after a tick so input is set
+      setTimeout(() => {
+        const form = document.querySelector("form");
+        form?.requestSubmit();
+      }, 100);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     if (isPremium) return; // no timer for premium
@@ -257,7 +275,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/")}>
+          <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/home")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Button>
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-destructive" onClick={async () => { await signOut(); navigate("/login"); }}>

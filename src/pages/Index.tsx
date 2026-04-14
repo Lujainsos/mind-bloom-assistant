@@ -18,7 +18,7 @@ const Index = () => {
   const { user, session, isReady } = useAuth();
 
   if (isReady && (user ?? session?.user)) {
-    return <Navigate to="/chat" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   return (
