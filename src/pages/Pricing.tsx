@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Check, Heart, Sparkles, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -6,8 +6,14 @@ import Navbar from "@/components/Navbar";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+
+declare global {
+  interface Window {
+    Paddle?: any;
+  }
+}
 
 const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
