@@ -1,12 +1,27 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart } from "lucide-react";
+import { Heart, LogOut, User } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const Navbar = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.email?.split("@")[0] ||
+    "User";
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/");
+  };
+
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass-card border-b">
       <div className="container mx-auto flex items-center justify-between h-16 px-4">
-        <Link to="/" className="flex items-center gap-2">
+        <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
           <Heart className="h-6 w-6 text-primary fill-primary" />
           <span className="font-display font-bold text-xl text-foreground">MindEase</span>
         </Link>
@@ -18,14 +33,26 @@ const Navbar = () => {
             How It Works
           </Link>
         </div>
-        <div className="flex items-center gap-3">
-          <Link to="/login">
-            <Button variant="ghost" size="sm" className="font-medium">Log in</Button>
-          </Link>
-          <Link to="/login?signup=true">
-            <Button size="sm" className="font-medium">Get Started</Button>
-          </Link>
-        </div>
+        {user ? (
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-sm text-foreground font-medium">
+              <User className="h-4 w-4 text-primary" />
+              <span className="hidden sm:inline">{displayName}</span>
+            </div>
+            <Button variant="ghost" size="sm" onClick={handleLogout} className="font-medium gap-1">
+              <LogOut className="h-4 w-4" /> Log out
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <Link to="/login">
+              <Button variant="ghost" size="sm" className="font-medium">Log in</Button>
+            </Link>
+            <Link to="/login?signup=true">
+              <Button size="sm" className="font-medium">Get Started</Button>
+            </Link>
+          </div>
+        )}
       </div>
     </nav>
   );
