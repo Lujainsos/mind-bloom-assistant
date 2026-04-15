@@ -40,9 +40,6 @@ serve(async (req) => {
       body: JSON.stringify({
         items: [{ price_id, quantity: 1 }],
         custom_data: { user_id },
-        checkout: {
-          url: return_url || "https://mindease-assistant.lovable.app/chat?upgraded=true",
-        },
         ...(email ? { customer: { email } } : {}),
       }),
     });
