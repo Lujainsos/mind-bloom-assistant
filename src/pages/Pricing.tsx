@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Check, Heart, Sparkles, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -6,8 +6,14 @@ import Navbar from "@/components/Navbar";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+
+declare global {
+  interface Window {
+    Paddle?: any;
+  }
+}
 
 const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
@@ -48,7 +54,25 @@ const Pricing = () => {
   const { user, session } = useAuth();
   const { isPremium, loading } = useProfile();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+
+  // Initialize Paddle.js
+  useEffect(() => {
+    if (window.Paddle) {
+      window.Paddle.Environment.set("sandbox");
+      window.Paddle.Setup({
+        seller: undefined, // not needed for transaction-based checkout
+        eventCallback: (event: any) => {
+          if (event.name === "checkout.completed") {
+            toast({ title: "Payment successful! 🎉", description: "Welcome to Premium!" });
+            // Refresh profile to pick up the webhook-updated plan
+            setTimeout(() => navigate("/home"), 2000);
+          }
+        },
+      });
+    }
+  }, [navigate, toast]);
 
   const handleCheckout = useCallback(async () => {
     if (!user) {
@@ -63,15 +87,21 @@ const Pricing = () => {
           user_id: user.id,
           email: user.email,
           price_id: PADDLE_PRICE_ID,
-          return_url: `${window.location.origin}/chat?upgraded=true`,
         },
       });
 
-      if (response.error || !response.data?.checkout_url) {
+      if (response.error || !response.data?.transaction_id) {
         throw new Error(response.error?.message || "Could not create checkout");
       }
 
-      window.location.href = response.data.checkout_url;
+      // Open Paddle overlay checkout with the transaction ID
+      if (window.Paddle) {
+        window.Paddle.Checkout.open({
+          transactionId: response.data.transaction_id,
+        });
+      } else {
+        throw new Error("Paddle.js not loaded");
+      }
     } catch (err: any) {
       console.error("Checkout error:", err);
       toast({ title: "Checkout failed", description: err.message || "Please try again.", variant: "destructive" });
