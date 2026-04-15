@@ -61,8 +61,8 @@ const Pricing = () => {
   useEffect(() => {
     if (window.Paddle) {
       window.Paddle.Environment.set("sandbox");
-      window.Paddle.Setup({
-        seller: undefined, // not needed for transaction-based checkout
+      window.Paddle.Initialize({
+        seller: 56606,
         eventCallback: (event: any) => {
           if (event.name === "checkout.completed") {
             toast({ title: "Payment successful! 🎉", description: "Welcome to Premium!" });
