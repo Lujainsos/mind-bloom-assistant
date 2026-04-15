@@ -35,10 +35,10 @@ const Navbar = () => {
         </div>
         {user ? (
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 text-sm text-foreground font-medium">
+            <Link to="/profile" className="flex items-center gap-2 text-sm text-foreground font-medium hover:text-primary transition-colors">
               <User className="h-4 w-4 text-primary" />
               <span className="hidden sm:inline">{displayName}</span>
-            </div>
+            </Link>
             <Button variant="ghost" size="sm" onClick={handleLogout} className="font-medium gap-1">
               <LogOut className="h-4 w-4" /> Log out
             </Button>
