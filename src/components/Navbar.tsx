@@ -1,11 +1,18 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, LogOut, User } from "lucide-react";
+import { Heart, LogOut, User, Mail, Crown } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 
 const Navbar = () => {
   const { user } = useAuth();
+  const { isPremium } = useProfile();
   const navigate = useNavigate();
 
   const displayName =
@@ -35,10 +42,44 @@ const Navbar = () => {
         </div>
         {user ? (
           <div className="flex items-center gap-3">
-            <Link to="/profile" className="flex items-center gap-2 text-sm text-foreground font-medium hover:text-primary transition-colors">
-              <User className="h-4 w-4 text-primary" />
-              <span className="hidden sm:inline">{displayName}</span>
-            </Link>
+            <HoverCard openDelay={100} closeDelay={200}>
+              <HoverCardTrigger asChild>
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-2 text-sm text-foreground font-medium hover:text-primary transition-colors"
+                >
+                  <User className="h-4 w-4 text-primary" />
+                  <span className="hidden sm:inline">{displayName}</span>
+                </Link>
+              </HoverCardTrigger>
+              <HoverCardContent className="w-72" align="end">
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Profile Summary
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <User className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-foreground truncate">{displayName}</p>
+                      <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                        <Mail className="h-3 w-3" /> {user.email}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t">
+                    {isPremium ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
+                        <Crown className="h-3.5 w-3.5" /> Premium Plan
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Free Plan</span>
+                    )}
+                  </div>
+                </div>
+              </HoverCardContent>
+            </HoverCard>
             <Button variant="ghost" size="sm" onClick={handleLogout} className="font-medium gap-1">
               <LogOut className="h-4 w-4" /> Log out
             </Button>

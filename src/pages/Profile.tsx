@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,14 +11,28 @@ import Navbar from "@/components/Navbar";
 import { motion } from "framer-motion";
 import {
   User, Mail, Crown, Calendar, MessageCircle, SmilePlus,
-  Sparkles, Loader2, ArrowLeft, Save, BarChart3,
+  Sparkles, Loader2, ArrowLeft, Save, BarChart3, TrendingUp,
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
+  BarChart, Bar, Cell,
 } from "recharts";
 
 const moodToValue: Record<string, number> = {
   happy: 5, calm: 4, neutral: 3, anxious: 2, stressed: 2, sad: 1,
+};
+
+const moodEmoji: Record<string, string> = {
+  happy: "😄", calm: "😌", neutral: "😐", anxious: "😟", stressed: "😰", sad: "😢",
+};
+
+const moodColor: Record<string, string> = {
+  happy: "hsl(142, 71%, 45%)",
+  calm: "hsl(199, 89%, 48%)",
+  neutral: "hsl(45, 93%, 47%)",
+  anxious: "hsl(217, 91%, 60%)",
+  stressed: "hsl(25, 95%, 53%)",
+  sad: "hsl(271, 91%, 65%)",
 };
 
 const Profile = () => {
@@ -75,11 +89,34 @@ const Profile = () => {
     }
   };
 
-  const moodChartData = (insightData?.stats?.moods || []).map((m: any) => ({
-    date: new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-    value: moodToValue[m.mood] ?? 3,
-    mood: m.mood,
-  }));
+  // Mood chart data (timeline)
+  const moodChartData = useMemo(() =>
+    (insightData?.stats?.moods || []).map((m: any) => ({
+      date: new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      value: moodToValue[m.mood] ?? 3,
+      mood: m.mood,
+    })),
+    [insightData]
+  );
+
+  // Mood frequency counts
+  const moodCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    (insightData?.stats?.moods || []).forEach((m: any) => {
+      counts[m.mood] = (counts[m.mood] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([mood, count]) => ({
+        mood,
+        count,
+        emoji: moodEmoji[mood] || "❓",
+        color: moodColor[mood] || "hsl(var(--primary))",
+      }))
+      .sort((a, b) => b.count - a.count);
+  }, [insightData]);
+
+  // Dominant mood
+  const dominantMood = moodCounts[0];
 
   if (!user) return null;
 
@@ -179,10 +216,35 @@ const Profile = () => {
                   ))}
                 </div>
 
-                {/* Mood Chart */}
+                {/* Mood Frequency Bar Chart */}
+                {moodCounts.length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-medium text-foreground mb-2 flex items-center gap-1.5">
+                      📌 Mood Stats
+                    </h3>
+                    <div className="grid grid-cols-5 gap-2 mb-3">
+                      {moodCounts.map((mc) => (
+                        <div key={mc.mood} className="bg-muted/50 rounded-lg p-2 text-center">
+                          <span className="text-lg">{mc.emoji}</span>
+                          <p className="font-bold text-foreground text-sm">{mc.count}</p>
+                          <p className="text-[10px] text-muted-foreground capitalize">{mc.mood}</p>
+                        </div>
+                      ))}
+                    </div>
+                    {dominantMood && (
+                      <p className="text-xs text-muted-foreground">
+                        Most frequent: <span className="font-medium text-foreground capitalize">{dominantMood.emoji} {dominantMood.mood}</span> ({dominantMood.count} times)
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Mood Timeline Chart */}
                 {moodChartData.length > 1 && (
                   <div>
-                    <h3 className="text-sm font-medium text-foreground mb-2">Mood Trends</h3>
+                    <h3 className="text-sm font-medium text-foreground mb-2 flex items-center gap-1.5">
+                      📊 Mood Timeline
+                    </h3>
                     <div className="h-48">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={moodChartData}>
@@ -223,10 +285,34 @@ const Profile = () => {
                   </div>
                 )}
 
+                {/* Pattern Insights */}
+                {moodChartData.length > 2 && (
+                  <div className="bg-muted/30 border rounded-xl p-4">
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5 mb-2">
+                      <TrendingUp className="h-4 w-4 text-primary" /> 🔁 Pattern Insights
+                    </h3>
+                    <ul className="text-xs text-muted-foreground space-y-1">
+                      {dominantMood && (
+                        <li>• Your most common mood this {period} is <span className="font-medium text-foreground capitalize">{dominantMood.emoji} {dominantMood.mood}</span></li>
+                      )}
+                      <li>• You logged {moodCounts.length} different mood{moodCounts.length > 1 ? "s" : ""} across {insightData.stats.moodEntries} entries</li>
+                      {moodChartData.length > 3 && (
+                        <li>• Your mood trend shows {
+                          moodChartData[moodChartData.length - 1].value > moodChartData[0].value
+                            ? "an upward trend 📈"
+                            : moodChartData[moodChartData.length - 1].value < moodChartData[0].value
+                            ? "a downward trend — be kind to yourself 💜"
+                            : "stability — keep it up 🙌"
+                        }</li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+
                 {/* AI Insight */}
                 <div className="bg-primary/5 border border-primary/10 rounded-xl p-5">
                   <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5 mb-2">
-                    <Sparkles className="h-4 w-4 text-primary" /> AI Wellness Insight
+                    <Sparkles className="h-4 w-4 text-primary" /> ✅ AI Wellness Insight
                   </h3>
                   <div className="text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
                     {insightData.insight}

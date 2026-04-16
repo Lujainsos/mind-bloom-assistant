@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Heart, LogOut, Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown } from "lucide-react";
+import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
+import Navbar from "@/components/Navbar";
 import mascotImg from "@/assets/mascot.jpg";
 
 const moods = [
@@ -27,15 +28,14 @@ const sessionStarters = [
 
 const Home = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { isPremium } = useProfile();
-  const [selectedMood, setSelectedMood] = useState<string | null>(null);
+  const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
-  const [todayMood, setTodayMood] = useState<string | null>(null);
+  const [todayMoods, setTodayMoods] = useState<string[]>([]);
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
-  // Load last session
   const loadLastSession = useCallback(async () => {
     if (!user) return;
     const { data: convs } = await supabase
@@ -45,7 +45,6 @@ const Home = () => {
       .order("updated_at", { ascending: false })
       .limit(1);
     if (!convs || convs.length === 0) return;
-
     const conv = convs[0];
     const { data: msgs } = await supabase
       .from("messages")
@@ -53,13 +52,11 @@ const Home = () => {
       .eq("conversation_id", conv.id)
       .order("created_at", { ascending: false })
       .limit(1);
-
     const snippet = msgs?.[0]?.content?.slice(0, 100) || "";
     setLastSession({ title: conv.title, snippet: snippet + (snippet.length >= 100 ? "…" : "") });
   }, [user]);
 
-  // Check if mood already logged today
-  const checkTodayMood = useCallback(async () => {
+  const checkTodayMoods = useCallback(async () => {
     if (!user) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -68,55 +65,34 @@ const Home = () => {
       .select("mood")
       .eq("user_id", user.id)
       .gte("created_at", today.toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1);
+      .order("created_at", { ascending: false });
     if (data && data.length > 0) {
-      setTodayMood(data[0].mood);
-      setSelectedMood(data[0].mood);
+      const moodKeys = data.map((d) => d.mood);
+      setTodayMoods(moodKeys);
+      setSelectedMoods(moodKeys);
     }
   }, [user]);
 
   useEffect(() => {
     loadLastSession();
-    checkTodayMood();
-  }, [loadLastSession, checkTodayMood]);
+    checkTodayMoods();
+  }, [loadLastSession, checkTodayMoods]);
 
-  const handleMoodSelect = async (moodKey: string) => {
-    setSelectedMood(moodKey);
+  const handleMoodToggle = async (moodKey: string) => {
+    if (todayMoods.includes(moodKey)) return; // already logged this mood today
     if (!user) return;
     await supabase.from("mood_entries").insert({ user_id: user.id, mood: moodKey });
-    setTodayMood(moodKey);
+    setTodayMoods((prev) => [...prev, moodKey]);
+    setSelectedMoods((prev) => [...prev, moodKey]);
   };
 
   const startChatWithPrompt = (prompt: string) => {
     navigate("/chat", { state: { initialPrompt: prompt } });
   };
 
-  const continueLastSession = () => {
-    navigate("/chat");
-  };
-
   return (
     <div className="min-h-screen bg-background">
-      {/* Top bar */}
-      <header className="fixed top-0 left-0 right-0 z-50 glass-card border-b">
-        <div className="container mx-auto flex items-center justify-between h-16 px-4">
-          <div className="flex items-center gap-2">
-            <Heart className="h-6 w-6 text-primary fill-primary" />
-            <span className="font-display font-bold text-xl text-foreground">MindEase</span>
-          </div>
-          <div className="flex items-center gap-3">
-            {!isPremium && (
-              <Button size="sm" variant="outline" className="gap-1.5 font-medium" onClick={() => navigate("/pricing")}>
-                <Crown className="h-4 w-4" /> Upgrade
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" className="text-muted-foreground gap-1.5" onClick={async () => { await signOut(); navigate("/login"); }}>
-              <LogOut className="h-4 w-4" /> Log out
-            </Button>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
@@ -135,28 +111,29 @@ const Home = () => {
           </div>
         </motion.div>
 
-        {/* Mood selector */}
+        {/* Mood selector — multi-select */}
         <motion.section
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
           className="mb-8"
         >
-          <h2 className="font-display font-bold text-lg text-foreground mb-3">Daily Mood Check</h2>
+          <h2 className="font-display font-bold text-lg text-foreground mb-1">Daily Mood Check</h2>
+          <p className="text-xs text-muted-foreground mb-3">Select all that apply</p>
           <div className="flex flex-wrap gap-3">
             {moods.map((m) => {
               const Icon = m.icon;
-              const isSelected = selectedMood === m.key;
+              const isSelected = selectedMoods.includes(m.key);
+              const alreadyLogged = todayMoods.includes(m.key);
               return (
                 <button
                   key={m.key}
-                  onClick={() => !todayMood && handleMoodSelect(m.key)}
-                  disabled={!!todayMood && todayMood !== m.key}
+                  onClick={() => handleMoodToggle(m.key)}
                   className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all font-medium text-sm ${
                     isSelected
                       ? `${m.bg} border-current ${m.color} ring-2 ring-current/20`
                       : `${m.bg} border-transparent text-foreground`
-                  } ${todayMood && todayMood !== m.key ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
+                  } ${alreadyLogged ? "opacity-70" : "cursor-pointer"}`}
                 >
                   <Icon className={`h-5 w-5 ${isSelected ? m.color : ""}`} />
                   {m.label}
@@ -164,8 +141,10 @@ const Home = () => {
               );
             })}
           </div>
-          {todayMood && (
-            <p className="text-xs text-muted-foreground mt-2">Mood logged for today ✓</p>
+          {todayMoods.length > 0 && (
+            <p className="text-xs text-muted-foreground mt-2">
+              {todayMoods.length} mood{todayMoods.length > 1 ? "s" : ""} logged today ✓
+            </p>
           )}
         </motion.section>
 
@@ -179,7 +158,7 @@ const Home = () => {
           >
             <h2 className="font-display font-bold text-lg text-foreground mb-3">Continue Where You Left Off</h2>
             <button
-              onClick={continueLastSession}
+              onClick={() => navigate("/chat")}
               className="w-full text-left bg-gradient-card rounded-2xl p-5 border shadow-card hover:shadow-elevated transition-shadow group"
             >
               <div className="flex items-start justify-between gap-3">
@@ -227,6 +206,11 @@ const Home = () => {
           <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => navigate("/chat")}>
             <Sparkles className="h-5 w-5" /> Open Free Chat
           </Button>
+          {!isPremium && (
+            <Button size="sm" variant="outline" className="ml-3 gap-1.5 font-medium" onClick={() => navigate("/pricing")}>
+              <Crown className="h-4 w-4" /> Upgrade
+            </Button>
+          )}
         </motion.div>
       </main>
     </div>
