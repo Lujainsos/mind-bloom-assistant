@@ -115,6 +115,7 @@ const Home = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <WelcomeModal />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
@@ -122,7 +123,7 @@ const Home = () => {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="flex items-center gap-4 mb-8"
+          className="flex items-center gap-4 mb-6"
         >
           <img src={mascotImg} alt="MindEase" className="w-14 h-14 rounded-full object-cover shadow-soft" />
           <div>
@@ -130,6 +131,22 @@ const Home = () => {
               Welcome back, <span className="text-gradient-primary">{firstName}</span> 👋
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">How are you feeling today?</p>
+          </div>
+        </motion.div>
+
+        {/* Daily reflective prompt / quote */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
+          className="bg-primary/5 border border-primary/10 rounded-2xl p-4 mb-8 flex gap-3 items-start"
+        >
+          <Quote className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">
+              {dailyPrompt.type === "quote" ? "Today's Reflection" : "A Question for You"}
+            </p>
+            <p className="text-sm text-foreground leading-relaxed">{dailyPrompt.text}</p>
           </div>
         </motion.div>
 
