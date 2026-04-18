@@ -183,16 +183,15 @@ const Home = () => {
             {moods.map((m) => {
               const Icon = m.icon;
               const isSelected = selectedMoods.includes(m.key);
-              const alreadyLogged = todayMoods.includes(m.key);
               return (
                 <button
                   key={m.key}
                   onClick={() => handleMoodToggle(m.key)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all font-medium text-sm ${
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border transition-all font-medium text-sm cursor-pointer ${
                     isSelected
                       ? `${m.bg} border-current ${m.color} ring-2 ring-current/20`
                       : `${m.bg} border-transparent text-foreground`
-                  } ${alreadyLogged ? "opacity-70" : "cursor-pointer"}`}
+                  }`}
                 >
                   <Icon className={`h-5 w-5 ${isSelected ? m.color : ""}`} />
                   {m.label}
@@ -200,9 +199,9 @@ const Home = () => {
               );
             })}
           </div>
-          {todayMoods.length > 0 && (
+          {selectedMoods.length > 0 && (
             <p className="text-xs text-muted-foreground mt-2">
-              {todayMoods.length} mood{todayMoods.length > 1 ? "s" : ""} logged today ✓
+              {selectedMoods.length} mood{selectedMoods.length > 1 ? "s" : ""} logged today ✓ — tap again to remove
             </p>
           )}
         </motion.section>
