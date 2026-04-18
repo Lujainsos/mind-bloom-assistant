@@ -88,14 +88,14 @@ const Home = () => {
     today.setHours(0, 0, 0, 0);
     const { data } = await supabase
       .from("mood_entries")
-      .select("id, mood")
+      .select("id, mood, note")
       .eq("user_id", user.id)
       .gte("created_at", today.toISOString())
       .order("created_at", { ascending: false });
     if (data && data.length > 0) {
-      const map: Record<string, string> = {};
+      const map: Record<string, { id: string; note: string | null }> = {};
       for (const d of data) {
-        if (!map[d.mood]) map[d.mood] = d.id; // keep most recent per mood
+        if (!map[d.mood]) map[d.mood] = { id: d.id, note: d.note }; // keep most recent per mood
       }
       setTodayMoodMap(map);
       setSelectedMoods(Object.keys(map));
@@ -109,27 +109,50 @@ const Home = () => {
 
   const handleMoodToggle = async (moodKey: string) => {
     if (!user) return;
-    const existingId = todayMoodMap[moodKey];
-    if (existingId) {
+    const existing = todayMoodMap[moodKey];
+    if (existing) {
       // Unclick: remove this mood entry
-      await supabase.from("mood_entries").delete().eq("id", existingId);
+      await supabase.from("mood_entries").delete().eq("id", existing.id);
       setTodayMoodMap((prev) => {
         const next = { ...prev };
         delete next[moodKey];
         return next;
       });
       setSelectedMoods((prev) => prev.filter((m) => m !== moodKey));
+      if (editingMood === moodKey) setEditingMood(null);
       return;
     }
     const { data } = await supabase
       .from("mood_entries")
       .insert({ user_id: user.id, mood: moodKey })
-      .select("id")
+      .select("id, note")
       .single();
     if (data) {
-      setTodayMoodMap((prev) => ({ ...prev, [moodKey]: data.id }));
+      setTodayMoodMap((prev) => ({ ...prev, [moodKey]: { id: data.id, note: data.note } }));
       setSelectedMoods((prev) => [...prev, moodKey]);
     }
+  };
+
+  const startEditNote = (moodKey: string) => {
+    setEditingMood(moodKey);
+    setNoteDraft(todayMoodMap[moodKey]?.note || "");
+  };
+
+  const saveNote = async (moodKey: string) => {
+    const entry = todayMoodMap[moodKey];
+    if (!entry) return;
+    const trimmed = noteDraft.trim().slice(0, 280);
+    const { error } = await supabase
+      .from("mood_entries")
+      .update({ note: trimmed || null })
+      .eq("id", entry.id);
+    if (error) {
+      toast({ title: "Couldn't save note", description: error.message, variant: "destructive" });
+      return;
+    }
+    setTodayMoodMap((prev) => ({ ...prev, [moodKey]: { ...entry, note: trimmed || null } }));
+    setEditingMood(null);
+    toast({ title: "Note saved" });
   };
 
   const startChatWithPrompt = (prompt: string) => {
