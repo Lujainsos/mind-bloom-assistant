@@ -14,8 +14,10 @@ import { AvatarKey } from "@/lib/avatars";
 import { motion } from "framer-motion";
 import {
   Mail, Crown, Calendar, MessageCircle, SmilePlus,
-  Sparkles, Loader2, ArrowLeft, Save, BarChart3, TrendingUp,
+  Sparkles, Loader2, ArrowLeft, Save, BarChart3, TrendingUp, Activity,
 } from "lucide-react";
+import EmotionalTimeline from "@/components/EmotionalTimeline";
+import DeleteAccountDialog from "@/components/DeleteAccountDialog";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
