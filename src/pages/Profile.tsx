@@ -39,7 +39,7 @@ const moodColor: Record<string, string> = {
 
 const Profile = () => {
   const { user } = useAuth();
-  const { isPremium, loading: profileLoading } = useProfile();
+  const { isPremium, profile, refetch } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
 
