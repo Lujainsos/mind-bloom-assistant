@@ -50,6 +50,14 @@ const Home = () => {
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
+  // Daily rotating reflective prompt — changes per day per user
+  const dailyPrompt = useMemo(() => {
+    const seed = (user?.id || "anon") + new Date().toDateString();
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    return reflectivePrompts[hash % reflectivePrompts.length];
+  }, [user?.id]);
+
   const loadLastSession = useCallback(async () => {
     if (!user) return;
     const { data: convs } = await supabase
