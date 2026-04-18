@@ -84,14 +84,17 @@ const Home = () => {
     today.setHours(0, 0, 0, 0);
     const { data } = await supabase
       .from("mood_entries")
-      .select("mood")
+      .select("id, mood")
       .eq("user_id", user.id)
       .gte("created_at", today.toISOString())
       .order("created_at", { ascending: false });
     if (data && data.length > 0) {
-      const moodKeys = data.map((d) => d.mood);
-      setTodayMoods(moodKeys);
-      setSelectedMoods(moodKeys);
+      const map: Record<string, string> = {};
+      for (const d of data) {
+        if (!map[d.mood]) map[d.mood] = d.id; // keep most recent per mood
+      }
+      setTodayMoodMap(map);
+      setSelectedMoods(Object.keys(map));
     }
   }, [user]);
 
@@ -101,11 +104,28 @@ const Home = () => {
   }, [loadLastSession, checkTodayMoods]);
 
   const handleMoodToggle = async (moodKey: string) => {
-    if (todayMoods.includes(moodKey)) return; // already logged this mood today
     if (!user) return;
-    await supabase.from("mood_entries").insert({ user_id: user.id, mood: moodKey });
-    setTodayMoods((prev) => [...prev, moodKey]);
-    setSelectedMoods((prev) => [...prev, moodKey]);
+    const existingId = todayMoodMap[moodKey];
+    if (existingId) {
+      // Unclick: remove this mood entry
+      await supabase.from("mood_entries").delete().eq("id", existingId);
+      setTodayMoodMap((prev) => {
+        const next = { ...prev };
+        delete next[moodKey];
+        return next;
+      });
+      setSelectedMoods((prev) => prev.filter((m) => m !== moodKey));
+      return;
+    }
+    const { data } = await supabase
+      .from("mood_entries")
+      .insert({ user_id: user.id, mood: moodKey })
+      .select("id")
+      .single();
+    if (data) {
+      setTodayMoodMap((prev) => ({ ...prev, [moodKey]: data.id }));
+      setSelectedMoods((prev) => [...prev, moodKey]);
+    }
   };
 
   const startChatWithPrompt = (prompt: string) => {
