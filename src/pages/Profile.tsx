@@ -2,20 +2,22 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
+import UserAvatar from "@/components/UserAvatar";
+import AvatarPicker from "@/components/AvatarPicker";
+import { AvatarKey } from "@/lib/avatars";
 import { motion } from "framer-motion";
 import {
-  User, Mail, Crown, Calendar, MessageCircle, SmilePlus,
+  Mail, Crown, Calendar, MessageCircle, SmilePlus,
   Sparkles, Loader2, ArrowLeft, Save, BarChart3, TrendingUp,
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
-  BarChart, Bar, Cell,
 } from "recharts";
 
 const moodToValue: Record<string, number> = {
@@ -37,7 +39,7 @@ const moodColor: Record<string, string> = {
 
 const Profile = () => {
   const { user } = useAuth();
-  const { isPremium, loading: profileLoading } = useProfile();
+  const { isPremium, profile, refetch } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -136,9 +138,7 @@ const Profile = () => {
             className="bg-card rounded-2xl p-6 shadow-card mb-6"
           >
             <div className="flex items-center gap-4 mb-6">
-              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-                <User className="h-8 w-8 text-primary" />
-              </div>
+              <UserAvatar avatarKey={profile?.avatar} className="h-16 w-16" iconClassName="h-8 w-8" />
               <div>
                 <h1 className="font-display font-bold text-2xl text-foreground">
                   {fullName || "Your Profile"}
@@ -158,7 +158,7 @@ const Profile = () => {
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 mb-6">
               <label className="text-sm font-medium text-foreground">Display Name</label>
               <div className="flex gap-2">
                 <Input
@@ -172,6 +172,26 @@ const Profile = () => {
                   Save
                 </Button>
               </div>
+            </div>
+
+            <div className="space-y-3 pt-5 border-t">
+              <label className="text-sm font-medium text-foreground">Choose Your Avatar</label>
+              <AvatarPicker
+                value={profile?.avatar ?? null}
+                onChange={async (key: AvatarKey) => {
+                  if (!user) return;
+                  const { error } = await supabase
+                    .from("profiles")
+                    .update({ avatar: key })
+                    .eq("user_id", user.id);
+                  if (error) {
+                    toast({ title: "Couldn't save avatar", description: error.message, variant: "destructive" });
+                    return;
+                  }
+                  await refetch();
+                  toast({ title: "Avatar updated ✨" });
+                }}
+              />
             </div>
           </motion.div>
 

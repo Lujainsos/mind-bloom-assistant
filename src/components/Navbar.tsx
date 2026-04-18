@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, LogOut, User, Mail, Crown } from "lucide-react";
+import { Heart, LogOut, Mail, Crown } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
+import UserAvatar from "@/components/UserAvatar";
 import {
   HoverCard,
   HoverCardContent,
@@ -12,7 +13,7 @@ import {
 
 const Navbar = () => {
   const { user } = useAuth();
-  const { isPremium } = useProfile();
+  const { isPremium, profile } = useProfile();
   const navigate = useNavigate();
 
   const displayName =
@@ -48,7 +49,7 @@ const Navbar = () => {
                   to="/profile"
                   className="flex items-center gap-2 text-sm text-foreground font-medium hover:text-primary transition-colors"
                 >
-                  <User className="h-4 w-4 text-primary" />
+                  <UserAvatar avatarKey={profile?.avatar} className="h-7 w-7" iconClassName="h-4 w-4" />
                   <span className="hidden sm:inline">{displayName}</span>
                 </Link>
               </HoverCardTrigger>
@@ -58,9 +59,7 @@ const Navbar = () => {
                     Profile Summary
                   </p>
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <User className="h-5 w-5 text-primary" />
-                    </div>
+                    <UserAvatar avatarKey={profile?.avatar} className="h-10 w-10" iconClassName="h-5 w-5" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-foreground truncate">{displayName}</p>
                       <p className="text-xs text-muted-foreground truncate flex items-center gap-1">

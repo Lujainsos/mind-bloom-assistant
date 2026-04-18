@@ -1,13 +1,27 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown } from "lucide-react";
+import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
+import WelcomeModal from "@/components/WelcomeModal";
 import mascotImg from "@/assets/mascot.jpg";
+
+const reflectivePrompts = [
+  { type: "question", text: "What's one thing weighing on you today?" },
+  { type: "question", text: "When did you last feel truly at peace?" },
+  { type: "question", text: "What would you tell a friend feeling the way you feel right now?" },
+  { type: "question", text: "What small win can you celebrate from this week?" },
+  { type: "question", text: "What does your mind keep returning to lately?" },
+  { type: "quote", text: "You don't have to be positive all the time. It's okay to feel sad, angry, or scared." },
+  { type: "quote", text: "Healing isn't linear — small steps still count." },
+  { type: "quote", text: "Be gentle with yourself. You're doing the best you can." },
+  { type: "quote", text: "Feelings are visitors. Let them come and go." },
+  { type: "quote", text: "Rest is productive too." },
+];
 
 const moods = [
   { key: "happy", label: "Happy", icon: Smile, color: "text-green-500", bg: "bg-green-500/10 hover:bg-green-500/20" },
@@ -35,6 +49,14 @@ const Home = () => {
   const [todayMoods, setTodayMoods] = useState<string[]>([]);
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
+
+  // Daily rotating reflective prompt — changes per day per user
+  const dailyPrompt = useMemo(() => {
+    const seed = (user?.id || "anon") + new Date().toDateString();
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    return reflectivePrompts[hash % reflectivePrompts.length];
+  }, [user?.id]);
 
   const loadLastSession = useCallback(async () => {
     if (!user) return;
@@ -93,6 +115,7 @@ const Home = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <WelcomeModal />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
@@ -100,7 +123,7 @@ const Home = () => {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="flex items-center gap-4 mb-8"
+          className="flex items-center gap-4 mb-6"
         >
           <img src={mascotImg} alt="MindEase" className="w-14 h-14 rounded-full object-cover shadow-soft" />
           <div>
@@ -108,6 +131,22 @@ const Home = () => {
               Welcome back, <span className="text-gradient-primary">{firstName}</span> 👋
             </h1>
             <p className="text-muted-foreground text-sm mt-0.5">How are you feeling today?</p>
+          </div>
+        </motion.div>
+
+        {/* Daily reflective prompt / quote */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
+          className="bg-primary/5 border border-primary/10 rounded-2xl p-4 mb-8 flex gap-3 items-start"
+        >
+          <Quote className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">
+              {dailyPrompt.type === "quote" ? "Today's Reflection" : "A Question for You"}
+            </p>
+            <p className="text-sm text-foreground leading-relaxed">{dailyPrompt.text}</p>
           </div>
         </motion.div>
 
@@ -212,6 +251,26 @@ const Home = () => {
             </Button>
           )}
         </motion.div>
+
+        {/* Your Insights & Reports entry point */}
+        <motion.button
+          onClick={() => navigate("/profile")}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5, duration: 0.5 }}
+          className="mt-10 w-full flex items-center justify-between bg-gradient-card border rounded-2xl p-5 shadow-card hover:shadow-elevated transition-shadow group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <BarChart3 className="h-5 w-5 text-primary" />
+            </div>
+            <div className="text-left">
+              <p className="font-display font-bold text-foreground">Your Insights & Reports</p>
+              <p className="text-xs text-muted-foreground">Mood patterns, stats, and AI wellness insights</p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
+        </motion.button>
       </main>
     </div>
   );
