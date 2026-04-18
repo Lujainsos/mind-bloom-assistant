@@ -1,8 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, LogOut, Mail, Crown } from "lucide-react";
+import { Heart, LogOut, Mail, Crown, LifeBuoy, Shield } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
+import { useRole } from "@/hooks/useRole";
 import { supabase } from "@/integrations/supabase/client";
 import UserAvatar from "@/components/UserAvatar";
 import {
@@ -14,6 +15,7 @@ import {
 const Navbar = () => {
   const { user } = useAuth();
   const { isPremium, profile } = useProfile();
+  const { isAdmin } = useRole();
   const navigate = useNavigate();
 
   const displayName =
@@ -40,6 +42,14 @@ const Navbar = () => {
           <Link to="/how-it-works" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm">
             How It Works
           </Link>
+          <Link to="/crisis" className="text-muted-foreground hover:text-destructive transition-colors font-medium text-sm flex items-center gap-1">
+            <LifeBuoy className="h-3.5 w-3.5" /> Crisis Help
+          </Link>
+          {isAdmin && (
+            <Link to="/admin" className="text-primary hover:text-primary/80 transition-colors font-medium text-sm flex items-center gap-1">
+              <Shield className="h-3.5 w-3.5" /> Admin
+            </Link>
+          )}
         </div>
         {user ? (
           <div className="flex items-center gap-3">
