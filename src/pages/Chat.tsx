@@ -153,13 +153,25 @@ const Chat = () => {
     await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
   };
 
+  const generateSummaryFor = useCallback((convId: string) => {
+    if (!convId) return;
+    // Fire-and-forget; edge function deduplicates by unique conv index
+    supabase.functions.invoke("session-summary", { body: { conversationId: convId } }).catch(() => {});
+  }, []);
+
   const startNewChat = async () => {
+    if (activeConversationId && messages.length > 2) {
+      generateSummaryFor(activeConversationId);
+    }
     setMessages([welcomeMessage]);
     setActiveConversationId(null);
     setSidebarOpen(false);
   };
 
   const selectConversation = async (conv: Conversation) => {
+    if (activeConversationId && activeConversationId !== conv.id && messages.length > 2) {
+      generateSummaryFor(activeConversationId);
+    }
     setActiveConversationId(conv.id);
     await loadMessages(conv.id);
     setSidebarOpen(false);
