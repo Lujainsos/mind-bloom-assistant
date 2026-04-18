@@ -124,6 +124,28 @@ const Chat = () => {
 
   // Time accounting handled by useUsageTracker — no per-session timer needed
 
+  // Generate summary when leaving the page or unmounting (fire-and-forget)
+  const activeConvRef = useRef<string | null>(null);
+  const messageCountRef = useRef<number>(0);
+  useEffect(() => {
+    activeConvRef.current = activeConversationId;
+    messageCountRef.current = messages.length;
+  }, [activeConversationId, messages.length]);
+
+  useEffect(() => {
+    const triggerSummary = () => {
+      const convId = activeConvRef.current;
+      if (convId && messageCountRef.current > 2) {
+        supabase.functions.invoke("session-summary", { body: { conversationId: convId } }).catch(() => {});
+      }
+    };
+    window.addEventListener("beforeunload", triggerSummary);
+    return () => {
+      window.removeEventListener("beforeunload", triggerSummary);
+      triggerSummary();
+    };
+  }, []);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
