@@ -127,6 +127,45 @@ export type Database = {
         }
         Relationships: []
       }
+      session_summaries: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          dominant_emotion: string | null
+          id: string
+          insight: string | null
+          message_count: number
+          suggestion: string | null
+          topic: string | null
+          triggers: string | null
+          user_id: string
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          dominant_emotion?: string | null
+          id?: string
+          insight?: string | null
+          message_count?: number
+          suggestion?: string | null
+          topic?: string | null
+          triggers?: string | null
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          dominant_emotion?: string | null
+          id?: string
+          insight?: string | null
+          message_count?: number
+          suggestion?: string | null
+          topic?: string | null
+          triggers?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       usage_tracking: {
         Row: {
           created_at: string
