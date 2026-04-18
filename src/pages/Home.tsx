@@ -231,6 +231,62 @@ const Home = () => {
               {selectedMoods.length} mood{selectedMoods.length > 1 ? "s" : ""} logged today ✓ — tap again to remove
             </p>
           )}
+
+          {/* Notes per selected mood */}
+          {selectedMoods.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {selectedMoods.map((moodKey) => {
+                const m = moods.find((x) => x.key === moodKey);
+                if (!m) return null;
+                const entry = todayMoodMap[moodKey];
+                const isEditing = editingMood === moodKey;
+                const Icon = m.icon;
+                return (
+                  <div key={moodKey} className="bg-card border rounded-xl p-3">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2">
+                        <Icon className={`h-4 w-4 ${m.color}`} />
+                        <span className="text-sm font-medium text-foreground">{m.label}</span>
+                      </div>
+                      {!isEditing && (
+                        <button
+                          onClick={() => startEditNote(moodKey)}
+                          className="text-xs text-primary hover:underline flex items-center gap-1"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          {entry?.note ? "Edit note" : "Add note"}
+                        </button>
+                      )}
+                    </div>
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <Textarea
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value.slice(0, 280))}
+                          placeholder="What's behind this feeling? (optional)"
+                          className="min-h-[60px] text-sm resize-none"
+                          autoFocus
+                        />
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-muted-foreground">{noteDraft.length}/280</span>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="ghost" onClick={() => setEditingMood(null)} className="h-7 px-2 gap-1">
+                              <X className="h-3 w-3" /> Cancel
+                            </Button>
+                            <Button size="sm" onClick={() => saveNote(moodKey)} className="h-7 px-2 gap-1">
+                              <Check className="h-3 w-3" /> Save
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : entry?.note ? (
+                      <p className="text-xs text-muted-foreground italic leading-relaxed">"{entry.note}"</p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </motion.section>
 
         {/* Last session recap */}
