@@ -1,13 +1,27 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown } from "lucide-react";
+import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
+import WelcomeModal from "@/components/WelcomeModal";
 import mascotImg from "@/assets/mascot.jpg";
+
+const reflectivePrompts = [
+  { type: "question", text: "What's one thing weighing on you today?" },
+  { type: "question", text: "When did you last feel truly at peace?" },
+  { type: "question", text: "What would you tell a friend feeling the way you feel right now?" },
+  { type: "question", text: "What small win can you celebrate from this week?" },
+  { type: "question", text: "What does your mind keep returning to lately?" },
+  { type: "quote", text: "You don't have to be positive all the time. It's okay to feel sad, angry, or scared." },
+  { type: "quote", text: "Healing isn't linear — small steps still count." },
+  { type: "quote", text: "Be gentle with yourself. You're doing the best you can." },
+  { type: "quote", text: "Feelings are visitors. Let them come and go." },
+  { type: "quote", text: "Rest is productive too." },
+];
 
 const moods = [
   { key: "happy", label: "Happy", icon: Smile, color: "text-green-500", bg: "bg-green-500/10 hover:bg-green-500/20" },
