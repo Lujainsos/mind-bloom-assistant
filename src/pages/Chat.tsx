@@ -263,11 +263,12 @@ const Chat = () => {
             </div>
           ) : (
             <div className="bg-muted rounded-xl p-3 mb-3">
-              <p className="text-xs font-medium text-muted-foreground mb-1">Session Timer</p>
+              <p className="text-xs font-medium text-muted-foreground mb-1">Free time remaining</p>
               <div className="flex items-center gap-2">
                 <Clock className={`h-4 w-4 ${timeLeft < 300 ? "text-destructive" : "text-primary"}`} />
                 <span className={`font-display font-bold text-lg ${timeLeft < 300 ? "text-destructive" : "text-foreground"}`}>{formatTime(timeLeft)}</span>
               </div>
+              <p className="text-[10px] text-muted-foreground mt-1">25 min total — does not reset</p>
             </div>
           )}
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/home")}>
@@ -343,8 +344,8 @@ const Chat = () => {
 
         {isSessionExpired ? (
           <div className="p-4 border-t text-center">
-            <p className="text-muted-foreground text-sm mb-3">Your free session has ended.</p>
-            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade for Unlimited Sessions — $9.99/mo</Button></Link>
+            <p className="text-muted-foreground text-sm mb-3">You've reached your free usage limit (25 minutes total).</p>
+            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade to Premium — Unlimited 💜</Button></Link>
           </div>
         ) : (
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
