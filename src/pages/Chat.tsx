@@ -173,7 +173,7 @@ const Chat = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || timeLeft === 0 || isTyping) return;
+    if (!input.trim() || isLimitReached || isTyping) return;
 
     let convId = activeConversationId;
     if (!convId) {
@@ -220,7 +220,7 @@ const Chat = () => {
     }
   };
 
-  const isSessionExpired = !isPremium && timeLeft === 0;
+  const isSessionExpired = !isPremium && isLimitReached;
 
   return (
     <div className="h-screen flex bg-background">
