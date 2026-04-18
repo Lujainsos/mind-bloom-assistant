@@ -48,7 +48,9 @@ const Home = () => {
   const { isPremium } = useProfile();
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
-  const [todayMoodMap, setTodayMoodMap] = useState<Record<string, string>>({}); // mood -> entry id
+  const [todayMoodMap, setTodayMoodMap] = useState<Record<string, { id: string; note: string | null }>>({});
+  const [editingMood, setEditingMood] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
