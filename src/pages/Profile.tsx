@@ -2,20 +2,22 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
+import UserAvatar from "@/components/UserAvatar";
+import AvatarPicker from "@/components/AvatarPicker";
+import { AvatarKey } from "@/lib/avatars";
 import { motion } from "framer-motion";
 import {
-  User, Mail, Crown, Calendar, MessageCircle, SmilePlus,
+  Mail, Crown, Calendar, MessageCircle, SmilePlus,
   Sparkles, Loader2, ArrowLeft, Save, BarChart3, TrendingUp,
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
-  BarChart, Bar, Cell,
 } from "recharts";
 
 const moodToValue: Record<string, number> = {
