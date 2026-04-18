@@ -251,6 +251,26 @@ const Home = () => {
             </Button>
           )}
         </motion.div>
+
+        {/* Your Insights & Reports entry point */}
+        <motion.button
+          onClick={() => navigate("/profile")}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5, duration: 0.5 }}
+          className="mt-10 w-full flex items-center justify-between bg-gradient-card border rounded-2xl p-5 shadow-card hover:shadow-elevated transition-shadow group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <BarChart3 className="h-5 w-5 text-primary" />
+            </div>
+            <div className="text-left">
+              <p className="font-display font-bold text-foreground">Your Insights & Reports</p>
+              <p className="text-xs text-muted-foreground">Mood patterns, stats, and AI wellness insights</p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
+        </motion.button>
       </main>
     </div>
   );
