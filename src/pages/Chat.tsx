@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useProfile } from "@/hooks/useProfile";
+import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
 
 type Message = {
   id: string;
@@ -24,7 +25,7 @@ type Conversation = {
   created_at: string;
 };
 
-const SESSION_LIMIT_MINUTES = 25; // free users only
+// Free users have a non-resetting 25-min total budget tracked server-side via useUsageTracker
 const CHAT_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gemini-chat`;
 const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
@@ -48,8 +49,6 @@ const Chat = () => {
   const [messages, setMessages] = useState<Message[]>([welcomeMessage]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  const [sessionStart] = useState(new Date());
-  const [timeLeft, setTimeLeft] = useState(SESSION_LIMIT_MINUTES * 60);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -59,6 +58,9 @@ const Chat = () => {
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
   const { isPremium } = useProfile();
+  // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
+  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPremium);
+  const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
 
   const handleVoiceResult = useCallback((text: string) => {
     setInput(prev => (prev ? prev + " " + text : text));
@@ -120,14 +122,7 @@ const Chat = () => {
     }
   }, [location.state]);
 
-  useEffect(() => {
-    if (isPremium) return; // no timer for premium
-    const timer = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - sessionStart.getTime()) / 1000);
-      setTimeLeft(Math.max(0, SESSION_LIMIT_MINUTES * 60 - elapsed));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [sessionStart, isPremium]);
+  // Time accounting handled by useUsageTracker — no per-session timer needed
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
