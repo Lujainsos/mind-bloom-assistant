@@ -345,6 +345,28 @@ const Profile = () => {
               <p className="text-muted-foreground text-sm text-center py-8">No data available yet. Start chatting and logging moods!</p>
             )}
           </motion.div>
+
+          {/* Emotional Timeline */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            className="bg-card rounded-2xl p-6 shadow-card mt-6"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display font-bold text-lg flex items-center gap-2">
+                <Activity className="h-5 w-5 text-primary" /> Emotional Timeline
+              </h2>
+              <span className="text-xs text-muted-foreground">Last {period === "month" ? "30 days" : "7 days"}</span>
+            </div>
+            <p className="text-xs text-muted-foreground mb-4">
+              A gentle look at your moods and session reflections over time. Notice patterns — never judgments. 💜
+            </p>
+            <EmotionalTimeline period={period} />
+          </motion.div>
+
+          {/* Danger zone */}
+          <DeleteAccountDialog />
         </div>
       </section>
     </div>
