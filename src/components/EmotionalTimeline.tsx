@@ -110,13 +110,19 @@ const EmotionalTimeline = ({ period }: { period: "week" | "month" }) => {
               if (item.type === "mood") {
                 const m = item.data as Mood;
                 return (
-                  <div key={`m-${m.id}`} className="flex items-center gap-2 bg-muted/40 rounded-lg px-3 py-2">
-                    <span className="text-lg">{moodEmoji[m.mood] || "💭"}</span>
-                    <span className="text-sm capitalize text-foreground font-medium">{m.mood}</span>
-                    {m.note && <span className="text-xs text-muted-foreground truncate">— {m.note}</span>}
-                    <span className="ml-auto text-[10px] text-muted-foreground">
-                      {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </span>
+                  <div key={`m-${m.id}`} className="bg-muted/40 rounded-lg px-3 py-2 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">{moodEmoji[m.mood] || "💭"}</span>
+                      <span className="text-sm capitalize text-foreground font-medium">{m.mood}</span>
+                      <span className="ml-auto text-[10px] text-muted-foreground">
+                        {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                    </div>
+                    {m.note && (
+                      <p className="text-xs text-muted-foreground leading-relaxed pl-7 italic">
+                        "{m.note}"
+                      </p>
+                    )}
                   </div>
                 );
               }
