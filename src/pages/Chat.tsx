@@ -228,6 +228,20 @@ const Chat = () => {
 
     await saveMessage(convId, "user", userMsg.content);
 
+    // Fetch today's mood entries to give the AI emotional context
+    let moodContext: { mood: string; note: string | null }[] = [];
+    if (user) {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const { data: moodsToday } = await supabase
+        .from("mood_entries")
+        .select("mood, note")
+        .eq("user_id", user.id)
+        .gte("created_at", startOfDay.toISOString())
+        .order("created_at", { ascending: true });
+      moodContext = moodsToday || [];
+    }
+
     try {
       const historyForAI = updatedMessages.filter(m => m.id !== "welcome").map(m => ({ role: m.role, content: m.content }));
       const response = await fetch(CHAT_ENDPOINT, {
@@ -237,7 +251,7 @@ const Chat = () => {
           Authorization: `Bearer ${session?.access_token || PUBLISHABLE_KEY}`,
           apikey: PUBLISHABLE_KEY,
         },
-        body: JSON.stringify({ messages: historyForAI, isPremium }),
+        body: JSON.stringify({ messages: historyForAI, isPremium, moodContext }),
       });
       const data = await response.json().catch(() => null);
       const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
