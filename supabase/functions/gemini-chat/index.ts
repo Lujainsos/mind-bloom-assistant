@@ -152,7 +152,7 @@ serve(async (req) => {
       });
     }
 
-    const { messages, isPremium } = await req.json();
+    const { messages, isPremium, moodContext } = await req.json();
 
     if (!Array.isArray(messages)) {
       return new Response(JSON.stringify({ error: "messages must be an array", code: "invalid_payload" }), {
@@ -164,7 +164,18 @@ serve(async (req) => {
     const premium = isPremium === true;
     const maxContext = premium ? MAX_CONTEXT_MESSAGES_PREMIUM : MAX_CONTEXT_MESSAGES_FREE;
     const maxTokens = premium ? MAX_OUTPUT_TOKENS_PREMIUM : MAX_OUTPUT_TOKENS_FREE;
-    const systemPrompt = BASE_SYSTEM_PROMPT + (premium ? PREMIUM_ADDON : FREE_ADDON);
+    let systemPrompt = BASE_SYSTEM_PROMPT + (premium ? PREMIUM_ADDON : FREE_ADDON);
+
+    // Inject today's mood + notes as live emotional context
+    if (Array.isArray(moodContext) && moodContext.length > 0) {
+      const moodLines = moodContext
+        .filter((m: any) => m && typeof m.mood === "string")
+        .map((m: any) => `- ${m.mood}${m.note ? ` — "${String(m.note).slice(0, 280)}"` : ""}`)
+        .join("\n");
+      if (moodLines) {
+        systemPrompt += `\n\nTODAY'S MOOD CONTEXT (from the user's mood tracker today):\n${moodLines}\n\nUse this context naturally to acknowledge how they're feeling. Do NOT mention that you "saw their mood log" — weave it in gently and reference their notes only if they bring them up or it's clearly relevant.`;
+      }
+    }
 
     const recentMessages = messages
       .filter((msg: ChatMessage) => msg?.content?.trim())
