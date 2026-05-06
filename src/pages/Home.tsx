@@ -4,6 +4,16 @@ import { motion } from "framer-motion";
 import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
@@ -45,12 +55,13 @@ const sessionStarters = [
 const Home = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isPremium } = useProfile();
+  const { isPremium, isPaidPlan } = useProfile();
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
   const [todayMoodMap, setTodayMoodMap] = useState<Record<string, { id: string; note: string | null }>>({});
   const [editingMood, setEditingMood] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [pendingChatPath, setPendingChatPath] = useState<{ state?: any } | null>(null);
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
@@ -155,8 +166,28 @@ const Home = () => {
     toast({ title: "Note saved" });
   };
 
+  const enterChat = (state?: any) => {
+    if (isPaidPlan) {
+      navigate("/chat", state ? { state } : undefined);
+      return;
+    }
+    const seen = sessionStorage.getItem("free_timer_warning_shown");
+    if (seen) {
+      navigate("/chat", state ? { state } : undefined);
+      return;
+    }
+    setPendingChatPath({ state });
+  };
+
+  const confirmEnterChat = () => {
+    sessionStorage.setItem("free_timer_warning_shown", "1");
+    const target = pendingChatPath;
+    setPendingChatPath(null);
+    navigate("/chat", target?.state ? { state: target.state } : undefined);
+  };
+
   const startChatWithPrompt = (prompt: string) => {
-    navigate("/chat", { state: { initialPrompt: prompt } });
+    enterChat({ initialPrompt: prompt });
   };
 
   return (
