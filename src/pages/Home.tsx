@@ -405,6 +405,23 @@ const Home = () => {
           <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
         </motion.button>
       </main>
+
+      <AlertDialog open={pendingChatPath !== null} onOpenChange={(open) => { if (!open) setPendingChatPath(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Heads up — your free time is limited</AlertDialogTitle>
+            <AlertDialogDescription>
+              On the Free plan you have <strong>25 minutes of conversation total</strong> — not per session. 
+              The timer keeps running once you enter, even if you leave the page or log out and come back later.
+              Try to stay until you feel done, so your time is well spent. 💜
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not now</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmEnterChat}>Enter session</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
