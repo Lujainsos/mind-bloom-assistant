@@ -18,6 +18,9 @@ const Login = () => {
   const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string; name?: string }>({});
   const navigate = useNavigate();
   const { user, isReady } = useAuth();
@@ -28,6 +31,48 @@ const Login = () => {
       navigate("/home", { replace: true });
     }
   }, [isReady, user, navigate]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
+
+  const handleResendConfirmation = async (targetEmail?: string) => {
+    const addr = (targetEmail || pendingEmail || email).trim();
+    if (!addr) {
+      toast({ title: "Enter your email", description: "Type the email you signed up with.", variant: "destructive" });
+      return;
+    }
+    if (resendCooldown > 0) return;
+    setResendLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: addr,
+        options: { emailRedirectTo: `${window.location.origin}/home` },
+      });
+      if (error) throw error;
+      toast({
+        title: "Confirmation email sent",
+        description: `We sent a new verification link to ${addr}. Check your inbox and spam folder.`,
+      });
+      setPendingEmail(addr);
+      setResendCooldown(45);
+    } catch (err: any) {
+      const msg = err?.message || "";
+      if (/already.*confirmed/i.test(msg)) {
+        toast({ title: "Already verified", description: "This email is already confirmed. Try logging in." });
+      } else if (/rate|too many/i.test(msg)) {
+        toast({ title: "Please wait", description: "Too many requests. Try again in a minute.", variant: "destructive" });
+        setResendCooldown(60);
+      } else {
+        toast({ title: "Couldn't resend", description: msg || "Something went wrong", variant: "destructive" });
+      }
+    } finally {
+      setResendLoading(false);
+    }
+  };
 
   const validate = () => {
     const newErrors: typeof errors = {};
@@ -52,7 +97,7 @@ const Login = () => {
           password,
           options: {
             data: { full_name: name.trim() },
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}/home`,
           },
         });
         if (error) throw error;
@@ -66,17 +111,24 @@ const Login = () => {
           setPassword("");
           return;
         }
+        setPendingEmail(email.trim());
         toast({
           title: "Account created!",
-          description: "Please check your email to verify your account before logging in.",
+          description: "Check your inbox (and spam folder) for the verification link.",
         });
         setIsSignup(false);
+        setResendCooldown(30);
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
-        if (error) throw error;
+        if (error) {
+          if (/confirm|verify/i.test(error.message)) {
+            setPendingEmail(email.trim());
+          }
+          throw error;
+        }
 
         if (data.session) {
           navigate("/home", { replace: true });
