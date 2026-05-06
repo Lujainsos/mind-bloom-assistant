@@ -283,6 +283,28 @@ const Login = () => {
             </div>
           )}
 
+          {!isSignup && (
+            <div className="mt-3 p-3 rounded-lg bg-muted/40 border text-center">
+              <p className="text-xs text-muted-foreground mb-2">
+                Didn't get the confirmation email?
+              </p>
+              <button
+                type="button"
+                onClick={() => handleResendConfirmation()}
+                disabled={resendLoading || resendCooldown > 0}
+                className="text-sm text-primary hover:underline disabled:opacity-50 disabled:no-underline"
+              >
+                {resendLoading
+                  ? "Sending..."
+                  : resendCooldown > 0
+                  ? `Resend in ${resendCooldown}s`
+                  : pendingEmail
+                  ? `Resend to ${pendingEmail}`
+                  : "Resend confirmation email"}
+              </button>
+            </div>
+          )}
+
           <div className="mt-4 text-center">
             <button
               onClick={() => { setIsSignup(!isSignup); setErrors({}); }}
