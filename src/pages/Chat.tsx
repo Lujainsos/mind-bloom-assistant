@@ -275,7 +275,7 @@ const Chat = () => {
     }
   };
 
-  const isSessionExpired = !isPremium && isLimitReached;
+  const isSessionExpired = (!isPremium && isLimitReached) || (isPaidPlan && monthlyReached);
 
   return (
     <div className="h-screen flex bg-background">
