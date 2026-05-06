@@ -231,6 +231,7 @@ export type Database = {
           created_at: string
           id: string
           last_active_at: string
+          started_at: string | null
           total_seconds_used: number
           updated_at: string
           user_id: string
@@ -239,6 +240,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_active_at?: string
+          started_at?: string | null
           total_seconds_used?: number
           updated_at?: string
           user_id: string
@@ -247,6 +249,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_active_at?: string
+          started_at?: string | null
           total_seconds_used?: number
           updated_at?: string
           user_id?: string
@@ -288,6 +291,7 @@ export type Database = {
       }
       increment_message_usage: { Args: never; Returns: Json }
       increment_usage_seconds: { Args: { _seconds: number }; Returns: number }
+      start_usage_clock: { Args: never; Returns: string }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
