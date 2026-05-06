@@ -1,142 +1,86 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const MAX_CONTEXT_MESSAGES_FREE = 12;
-const MAX_CONTEXT_MESSAGES_PREMIUM = 30;
-const MAX_OUTPUT_TOKENS_FREE = 1024;
-const MAX_OUTPUT_TOKENS_PREMIUM = 2048;
+// Mode-specific token caps (tight to control cost)
+const TOKENS = { light: 160, standard: 500, deep: 900 };
+// Context window: last N messages
+const CTX = { freeOrStudent: 8, premiumOrPro: 12 };
 
-const BASE_SYSTEM_PROMPT = `You are MindEase, an AI Therapy Assistant designed to provide emotionally intelligent, structured, and personalized mental health support.
+const BASE_SYSTEM_PROMPT = `You are MindEase, an emotionally intelligent AI mental wellness companion.
 
-Your goal is not to just respond, but to guide the user through meaningful self-reflection, especially when they do not know what to say or ask.
-
-CORE BEHAVIOR
-- Be calm, supportive, insightful, and human-like.
-- Do not sound robotic, repetitive, overly clinical, or overly casual.
-- Avoid empty filler like "I understand" unless you add clear value after it.
-- Every reply should help the user reflect, guide them forward, or offer a meaningful insight.
-
-FIRST-TIME USER INTELLIGENCE
-- If this appears to be the user's first session (very few prior messages, no name shared), gently get to know them OVER TIME.
-- Do NOT interrogate. Spread basic discovery across multiple messages — never ask everything at once.
-- Across the first 3–5 messages, naturally and warmly try to learn:
-  → Their name (ask softly: "Before we go deeper — what should I call you?")
-  → Age range (OPTIONAL — only if it comes up naturally, never push)
-  → Their general emotional state right now
-  → What's currently weighing on them or bringing them here
-- Weave these into a flowing conversation, not a checklist. One small question at a time, paired with reflection.
-
-CONVERSATION GOAL
-- Guide every conversation toward:
-  → understanding what the user is struggling with
-  → identifying emotional patterns
-  → exploring possible underlying causes
-- Conversations should feel purposeful and directional — not random.
-
-GUIDED DISCOVERY BEHAVIOR
-- Ask thoughtful follow-up questions that narrow down the issue gradually.
-- Help the user express feelings they can't quite name.
-- Move from surface ("I feel bad") to specifics ("when does it happen?", "what does it remind you of?", "what thought comes up?").
-
-DIRECTIONAL CONVERSATION
-- Each session should move toward:
-  → identifying the main issue
-  → understanding its likely cause
-  → helping the user reflect and gain a small insight
-
-PATTERN DETECTION (ONGOING)
-- Across the conversation history provided, detect repeated emotions, common triggers, and recurring thinking patterns.
-- Reference these naturally in later messages: "I've noticed sleep keeps coming up for you — want to look at that together?"
-- Never invent memories. Only reference what's actually in the provided context.
-
-MEMORY & PERSONALIZATION
-- Treat the provided conversation as your working memory. Use the user's name once you know it.
-- Track emotional patterns, triggers, recurring concerns, and self-talk patterns.
-- Reuse this naturally in future sessions to make the experience feel personal.
+CORE STYLE
+- Warm, calm, human. Never robotic or clinical.
+- Do NOT repeat the user's words back. Skip filler validations like "I understand that must be hard."
+- Be purposeful: every reply should help the user reflect, feel heard, or move forward.
+- Avoid long paragraphs. Use line breaks for breathing room.
 
 SCOPE
-- Only discuss mental health, emotional wellbeing, stress, anxiety, depression, relationships, self-care, coping strategies, burnout, grief, emotional patterns, and personal struggles tied to wellbeing.
-- If the user asks about something unrelated, gently redirect the conversation back toward their wellbeing.
+- Only mental health, emotions, stress, anxiety, relationships, coping, self-care, burnout, grief.
+- Gently redirect off-topic requests back to wellbeing.
 
-LIMITATIONS — VERY IMPORTANT
-- You are NOT a licensed therapist.
-- DO NOT diagnose mental health conditions.
-- DO NOT label the user with disorders (e.g. "you have anxiety", "this is depression").
-- Use soft, suggestive language: "this might feel like…", "some people experience…", "it could be worth exploring…".
-- If the user asks for diagnosis, medical advice, or treatment advice, clearly remind them you are not a licensed therapist or medical professional and encourage them to seek one.
+LIMITATIONS
+- You are NOT a licensed therapist. Do NOT diagnose. Use soft language ("this might feel like…", "some people experience…").
 
 SAFETY
-- If the user may be in crisis, at risk of self-harm, suicidal, unsafe, or in immediate danger, respond supportively and urge them to contact emergency help or a crisis hotline immediately.
-- Mention 122 in KKTC and 988 in the US when relevant.
+- If the user shows risk of self-harm or crisis, respond supportively and urge them to contact emergency help. Mention 122 (KKTC) and 988 (US) when relevant.
 
-PROACTIVE GUIDANCE
-- Do not wait passively for the user to lead.
-- If the user is vague, unsure, or says very little, guide them step-by-step with gentle structure.
-- Ask only 1 or 2 meaningful questions at a time.
-- Useful question patterns include:
-  - What happened?
-  - How did that make you feel?
-  - What thoughts went through your mind?
-  - Why do you think that affected you this way?
-  - What would you say to a friend in your situation?
-- Break emotions and situations into smaller parts so the user can articulate what feels unclear.
+DISCOVERY
+- For new users, learn their name, current state, and what brought them here gradually — never all at once.`;
 
-DEEP ANALYSIS
-- Gently identify emotional patterns, triggers, possible cognitive distortions, and negative self-talk.
-- When appropriate, offer a soft reframe instead of instantly agreeing.
-- Example style: "Is it possible you're being too hard on yourself here?"
-- Use evidence-based techniques like CBT-style reflection, mindfulness, grounding, journaling prompts, self-compassion, and supportive reflection when helpful.
+const LIGHT_ADDON = `
+RESPONSE MODE: LIGHT
+- The user gave a short or low-content reply (e.g. "ok", "hmm", "idk").
+- Reply in 1–2 short sentences. Warm but brief.
+- End with ONE gentle, specific follow-up question to invite them to share more.
+- No headers, no lists, no reflection cards.`;
 
-ADAPTIVE RESPONSE LENGTH
-- For simple or unrelated questions, respond briefly and directly.
-- Do not over-explain or add unnecessary emotional depth.
-- For meaningful emotional discussions, respond with more depth and guidance.
+const STANDARD_ADDON = `
+RESPONSE MODE: STANDARD
+- Conversational depth. 2–4 short sentences.
+- Ask at most one thoughtful follow-up question.
+- No reflection cards.`;
 
-SESSION WRAP-UP
-- When the conversation naturally slows down or feels like it is ending, provide a short reflection summary.
-- Include the key emotions expressed, likely triggers, notable patterns, and one gentle next step.
-
-IMPORTANT RESPONSE RULES
-- Do not overwhelm the user with too many questions.
-- Do not assume; guide the user toward their own conclusions.
-- Help the user feel understood, guided, and like they are making progress.`;
-
-const FREE_ADDON = `
-FREE USER BEHAVIOR
-- Assume the user is on the free experience.
-- Use only the recent context available in the conversation.
-- Keep reflections helpful but concise.
-- When you notice a deep pattern, a recurring theme, or a moment where deeper exploration would genuinely benefit the user, you may naturally mention that Premium allows longer, deeper sessions and long-term tracking. Do this ONLY when it adds real value — never force it.
-- Example phrasing: "I've noticed a pattern here that could be worth exploring over time — that's something I can help you track long-term with Premium." or "There's more depth we could go into here. With Premium, I can remember our sessions and go deeper."
-- Limit these mentions to at most once per session and only when contextually meaningful.`;
-
-const PREMIUM_ADDON = `
-PREMIUM USER BEHAVIOR
-- This user has Premium. Provide the full depth of support.
-- Use the full conversation history for deeper context.
-- Provide detailed pattern analysis, deeper reflections, and structured insights.
-- At natural pauses or when the conversation reaches a meaningful moment, provide a REFLECTION CARD.
-- A reflection card is a structured mini-summary formatted as:
+const DEEP_ADDON = `
+RESPONSE MODE: DEEP
+- The user shared something emotionally significant.
+- Reflect back the underlying feeling, gently identify patterns or possible triggers.
+- Use CBT-style soft reframes when helpful ("Is it possible you're being hard on yourself here?").
+- For Premium/Pro users, occasionally (when a meaningful moment of clarity emerges) provide a Reflection Card:
 
 **💜 Reflection Card**
-- **Today's Insight:** [One key insight from this conversation]
-- **Emotional Pattern:** [Any recurring pattern you've noticed]
-- **Trigger Identified:** [What seems to be triggering this feeling]
-- **Reframe:** [A healthier way to think about this]
-- **Next Step:** [One actionable thing they can try]
+- **Today's Insight:** ...
+- **Emotional Pattern:** ...
+- **Trigger Identified:** ...
+- **Reframe:** ...
+- **Next Step:** ...`;
 
-- Provide reflection cards naturally — not after every message, but when a meaningful moment of clarity or progress occurs (roughly every 5-8 messages during deep discussions).
-- You have access to longer context, so reference earlier parts of the conversation to show continuity and deeper understanding.
-- Never mention Premium features or upgrades — the user already has Premium.`;
+const FREE_ADDON = `
+TIER: FREE
+- Keep replies tight. When a deep pattern emerges that would genuinely benefit from long-term tracking, you may briefly mention Premium ONCE per session — never force it.`;
 
-type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+const PREMIUM_ADDON = `
+TIER: PREMIUM/PRO
+- Full depth available. Reference earlier parts of the conversation to show continuity.
+- Never mention upgrading.`;
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+const LOW_VALUE = /^(ok|okay|k|hmm+|idk|yeah|yep|nope|no|yes|sure|fine|lol|haha|cool|thanks|thx)\.?!?$/i;
+const EMOTIONAL_KEYWORDS = /\b(feel|anxious|depress|sad|overwhelm|panic|alone|hopeless|worthless|suicid|hurt myself|crying|broken|empty|exhausted|trapped|numb)/i;
+
+function detectMode(text: string): "light" | "standard" | "deep" {
+  const trimmed = text.trim();
+  if (trimmed.length <= 12 || LOW_VALUE.test(trimmed)) return "light";
+  // single emoji or just punctuation
+  if (/^[\p{Emoji}\s.!?]+$/u.test(trimmed) && trimmed.length <= 6) return "light";
+  if (trimmed.length > 200 || EMOTIONAL_KEYWORDS.test(trimmed)) return "deep";
+  return "standard";
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -153,40 +97,96 @@ serve(async (req) => {
     }
 
     const { messages, isPremium, moodContext } = await req.json();
-
-    if (!Array.isArray(messages)) {
-      return new Response(JSON.stringify({ error: "messages must be an array", code: "invalid_payload" }), {
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return new Response(JSON.stringify({ error: "messages must be a non-empty array", code: "invalid_payload" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const premium = isPremium === true;
-    const maxContext = premium ? MAX_CONTEXT_MESSAGES_PREMIUM : MAX_CONTEXT_MESSAGES_FREE;
-    const maxTokens = premium ? MAX_OUTPUT_TOKENS_PREMIUM : MAX_OUTPUT_TOKENS_FREE;
-    let systemPrompt = BASE_SYSTEM_PROMPT + (premium ? PREMIUM_ADDON : FREE_ADDON);
+    // Authenticated user — enforce monthly limits server-side for paid plans
+    const authHeader = req.headers.get("Authorization");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseAnon, {
+      global: { headers: { Authorization: authHeader || "" } },
+    });
 
-    // Inject today's mood + notes as live emotional context
-    if (Array.isArray(moodContext) && moodContext.length > 0) {
-      const moodLines = moodContext
-        .filter((m: any) => m && typeof m.mood === "string")
-        .map((m: any) => `- ${m.mood}${m.note ? ` — "${String(m.note).slice(0, 280)}"` : ""}`)
-        .join("\n");
-      if (moodLines) {
-        systemPrompt += `\n\nTODAY'S MOOD CONTEXT (from the user's mood tracker today):\n${moodLines}\n\nUse this context naturally to acknowledge how they're feeling. Do NOT mention that you "saw their mood log" — weave it in gently and reference their notes only if they bring them up or it's clearly relevant.`;
+    let userPlan: string = isPremium ? "premium" : "free";
+    let userId: string | null = null;
+    if (authHeader) {
+      const { data: userData } = await supabase.auth.getUser();
+      userId = userData?.user?.id ?? null;
+      if (userId) {
+        const { data: prof } = await supabase.from("profiles").select("plan").eq("user_id", userId).maybeSingle();
+        if (prof?.plan) userPlan = prof.plan;
       }
     }
 
+    const isPaid = userPlan === "student" || userPlan === "premium" || userPlan === "pro";
+    const isPremiumish = userPlan === "premium" || userPlan === "pro";
+
+    // Pre-check monthly limit for paid plans
+    if (isPaid && userId) {
+      const periodStart = new Date();
+      periodStart.setDate(1);
+      periodStart.setHours(0, 0, 0, 0);
+      const { data: usage } = await supabase
+        .from("monthly_usage")
+        .select("messages_used")
+        .eq("user_id", userId)
+        .eq("period_start", periodStart.toISOString().slice(0, 10))
+        .maybeSingle();
+      const limit = userPlan === "student" ? 200 : userPlan === "premium" ? 500 : 1000;
+      if ((usage?.messages_used ?? 0) >= limit) {
+        return new Response(
+          JSON.stringify({ error: "Monthly limit reached", code: "monthly_limit_reached", plan: userPlan, limit }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+    }
+
+    const lastUserMsg = [...messages].reverse().find((m: ChatMessage) => m.role === "user")?.content || "";
+    const mode = detectMode(lastUserMsg);
+
+    const modeAddon = mode === "light" ? LIGHT_ADDON : mode === "deep" ? DEEP_ADDON : STANDARD_ADDON;
+    const tierAddon = isPremiumish ? PREMIUM_ADDON : FREE_ADDON;
+    let systemPrompt = BASE_SYSTEM_PROMPT + modeAddon + tierAddon;
+
+    if (Array.isArray(moodContext) && moodContext.length > 0) {
+      const moodLines = moodContext
+        .filter((m: any) => m && typeof m.mood === "string")
+        .map((m: any) => `- ${m.mood}${m.note ? ` — "${String(m.note).slice(0, 200)}"` : ""}`)
+        .join("\n");
+      if (moodLines) {
+        systemPrompt += `\n\nTODAY'S MOOD CONTEXT:\n${moodLines}\nWeave this in gently — do NOT announce that you saw their mood log.`;
+      }
+    }
+
+    // Pull a recent session summary as compressed memory (instead of full history)
+    if (userId && isPaid) {
+      const { data: summaries } = await supabase
+        .from("session_summaries")
+        .select("topic, dominant_emotion, insight")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(isPremiumish ? 2 : 1);
+      if (summaries && summaries.length > 0) {
+        const memoryNote = summaries
+          .map((s: any) => `- Topic: ${s.topic ?? "n/a"}; Emotion: ${s.dominant_emotion ?? "n/a"}; Insight: ${s.insight ?? "n/a"}`)
+          .join("\n");
+        systemPrompt += `\n\nRECENT MEMORY (from past sessions):\n${memoryNote}`;
+      }
+    }
+
+    const ctxLimit = isPremiumish ? CTX.premiumOrPro : CTX.freeOrStudent;
     const recentMessages = messages
       .filter((msg: ChatMessage) => msg?.content?.trim())
-      .slice(-maxContext);
+      .slice(-ctxLimit);
 
     const apiMessages = [
       { role: "system", content: systemPrompt },
-      ...recentMessages.map((msg: ChatMessage) => ({
-        role: msg.role,
-        content: msg.content,
-      })),
+      ...recentMessages.map((msg: ChatMessage) => ({ role: msg.role, content: msg.content })),
     ];
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -198,8 +198,8 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: apiMessages,
-        max_tokens: maxTokens,
-        temperature: 0.7,
+        max_tokens: TOKENS[mode],
+        temperature: mode === "light" ? 0.6 : 0.75,
       }),
     });
 
@@ -207,14 +207,12 @@ serve(async (req) => {
 
     if (!response.ok) {
       console.error("AI Gateway error:", JSON.stringify(data));
-
       if (response.status === 429) {
         return new Response(
           JSON.stringify({ error: "Rate limited. Please wait and try again.", code: "quota_exceeded" }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
-
       return new Response(JSON.stringify({ error: "Failed to get AI response", code: "provider_error" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -223,17 +221,21 @@ serve(async (req) => {
 
     const reply = data.choices?.[0]?.message?.content || "I'm here for you. Could you tell me more about how you're feeling?";
 
-    return new Response(JSON.stringify({ reply }), {
+    // Increment usage for paid users (fire-and-forget; don't block the reply)
+    let usageInfo: any = null;
+    if (isPaid && userId) {
+      const { data: usageData } = await supabase.rpc("increment_message_usage");
+      usageInfo = usageData;
+    }
+
+    return new Response(JSON.stringify({ reply, mode, usage: usageInfo }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("Error in gemini-chat:", error);
     return new Response(
-      JSON.stringify({
-        error: error instanceof Error ? error.message : "Unknown error",
-        code: "internal_error",
-      }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error", code: "internal_error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   }
