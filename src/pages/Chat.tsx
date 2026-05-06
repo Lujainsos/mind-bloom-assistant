@@ -61,9 +61,9 @@ const Chat = () => {
   const location = useLocation();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
-  const { isPremium } = useProfile();
+  const { isPremium, isPaidPlan: isPaidProfile } = useProfile();
   // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
-  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPremium);
+  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPaidProfile);
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
   const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
@@ -275,7 +275,7 @@ const Chat = () => {
     }
   };
 
-  const isSessionExpired = (!isPremium && isLimitReached) || (isPaidPlan && monthlyReached);
+  const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
 
   return (
     <div className="h-screen flex bg-background">
