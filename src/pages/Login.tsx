@@ -47,7 +47,7 @@ const Login = () => {
 
     try {
       if (isSignup) {
-        const { error } = await supabase.auth.signUp({
+        const { data: signUpData, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -56,6 +56,16 @@ const Login = () => {
           },
         });
         if (error) throw error;
+        // Supabase returns an empty identities array when the email is already registered
+        if (signUpData?.user && Array.isArray(signUpData.user.identities) && signUpData.user.identities.length === 0) {
+          toast({
+            title: "Account already exists",
+            description: "This email is already registered. Please sign in instead.",
+          });
+          setIsSignup(false);
+          setPassword("");
+          return;
+        }
         toast({
           title: "Account created!",
           description: "Please check your email to verify your account before logging in.",
@@ -73,8 +83,17 @@ const Login = () => {
         }
       }
     } catch (error: any) {
-      const message = error?.message || "Something went wrong";
-      toast({ title: "Error", description: message, variant: "destructive" });
+      const raw = error?.message || "";
+      if (/already.*registered|user.*exists/i.test(raw)) {
+        toast({
+          title: "Account already exists",
+          description: "This email is already registered. Please sign in instead.",
+        });
+        setIsSignup(false);
+        setPassword("");
+      } else {
+        toast({ title: "Error", description: raw || "Something went wrong", variant: "destructive" });
+      }
     } finally {
       setLoading(false);
     }

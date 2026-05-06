@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useProfile } from "@/hooks/useProfile";
 import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
+import { useMonthlyUsage } from "@/hooks/useMonthlyUsage";
 
 type Message = {
   id: string;
@@ -41,6 +42,9 @@ const getErrorReply = (status: number, data: { error?: string; code?: string; re
     const waitTime = typeof data?.retryAfter === "number" ? ` Please wait about ${data.retryAfter} seconds and try again.` : " Please wait a bit and try again.";
     return `I'm getting a lot of requests right now, so I need a short pause.${waitTime} 💜`;
   }
+  if (data?.code === "monthly_limit_reached") {
+    return "You've reached your monthly usage limit. Upgrade your plan to continue our conversations this month. 💜";
+  }
   if (data?.code === "invalid_api_key") return "My AI connection needs to be updated before I can reply again. 💜";
   return "I'm having trouble connecting right now. Please try again in a moment. 💜";
 };
@@ -57,10 +61,12 @@ const Chat = () => {
   const location = useLocation();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
-  const { isPremium } = useProfile();
+  const { isPremium, isPaidPlan: isPaidProfile } = useProfile();
   // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
-  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPremium);
+  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPaidProfile);
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
+  const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
+  const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
 
   const handleVoiceResult = useCallback((text: string) => {
     setInput(prev => (prev ? prev + " " + text : text));
@@ -259,6 +265,7 @@ const Chat = () => {
       setMessages(prev => [...prev, botMsg]);
       await saveMessage(convId, "assistant", botContent);
       await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+      if (isPaidPlan) refetchMonthly();
     } catch {
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
@@ -268,7 +275,7 @@ const Chat = () => {
     }
   };
 
-  const isSessionExpired = !isPremium && isLimitReached;
+  const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
 
   return (
     <div className="h-screen flex bg-background">
@@ -304,10 +311,20 @@ const Chat = () => {
         </div>
 
         <div className="p-3 border-t">
-          {isPremium ? (
+          {isPaidPlan ? (
             <div className="bg-primary/10 rounded-xl p-3 mb-3">
-              <p className="text-xs font-medium text-primary mb-1">Premium</p>
-              <p className="font-display font-bold text-sm text-primary">Unlimited Sessions 💜</p>
+              <p className="text-xs font-medium text-primary mb-1 capitalize">{currentPlan} Plan</p>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="font-display font-bold text-sm text-primary">Conversations</span>
+                <span className="text-xs text-primary/80">{monthlyUsed} / {monthlyLimit}</span>
+              </div>
+              <div className="w-full h-1.5 bg-primary/15 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all"
+                  style={{ width: `${Math.min(100, (monthlyUsed / Math.max(1, monthlyLimit)) * 100)}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">Resets monthly</p>
             </div>
           ) : (
             <div className="bg-muted rounded-xl p-3 mb-3">
@@ -392,10 +409,23 @@ const Chat = () => {
 
         {isSessionExpired ? (
           <div className="p-4 border-t text-center">
-            <p className="text-muted-foreground text-sm mb-3">You've reached your free usage limit (25 minutes total).</p>
-            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade to Premium — Unlimited 💜</Button></Link>
+            <p className="text-muted-foreground text-sm mb-3">
+              {isPaidPlan && monthlyReached
+                ? "You've reached your monthly conversation limit. Upgrade for more."
+                : "You've reached your free usage limit (25 minutes total)."}
+            </p>
+            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">View upgrade options 💜</Button></Link>
           </div>
         ) : (
+          <>
+          {isPaidPlan && lowOnQuota && (
+            <div className="px-4 pt-3">
+              <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between">
+                <span>Running low this month — {monthlyLimit - monthlyUsed} conversations left.</span>
+                <Link to="/pricing" className="font-medium hover:underline">Upgrade →</Link>
+              </div>
+            </div>
+          )}
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
@@ -413,6 +443,7 @@ const Chat = () => {
             <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
+          </>
         )}
       </div>
     </div>

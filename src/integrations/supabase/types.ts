@@ -70,6 +70,33 @@ export type Database = {
           },
         ]
       }
+      monthly_usage: {
+        Row: {
+          created_at: string
+          id: string
+          messages_used: number
+          period_start: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          messages_used?: number
+          period_start: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          messages_used?: number
+          period_start?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mood_entries: {
         Row: {
           created_at: string
@@ -102,6 +129,7 @@ export type Database = {
           paddle_customer_id: string | null
           paddle_subscription_id: string | null
           plan: string
+          student_verified_email: string | null
           updated_at: string
           user_id: string
         }
@@ -112,6 +140,7 @@ export type Database = {
           paddle_customer_id?: string | null
           paddle_subscription_id?: string | null
           plan?: string
+          student_verified_email?: string | null
           updated_at?: string
           user_id: string
         }
@@ -122,6 +151,7 @@ export type Database = {
           paddle_customer_id?: string | null
           paddle_subscription_id?: string | null
           plan?: string
+          student_verified_email?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -162,6 +192,36 @@ export type Database = {
           suggestion?: string | null
           topic?: string | null
           triggers?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      student_verifications: {
+        Row: {
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
           user_id?: string
         }
         Relationships: []
@@ -226,6 +286,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_message_usage: { Args: never; Returns: Json }
       increment_usage_seconds: { Args: { _seconds: number }; Returns: number }
     }
     Enums: {

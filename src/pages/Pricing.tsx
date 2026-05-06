@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, Heart, Sparkles, Loader2 } from "lucide-react";
+import { Check, Heart, Sparkles, Loader2, GraduationCap } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/hooks/useAuth";
@@ -8,6 +8,8 @@ import { useProfile } from "@/hooks/useProfile";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { PLAN_META, PlanId } from "@/lib/plans";
+import StudentVerifyDialog from "@/components/StudentVerifyDialog";
 
 declare global {
   interface Window {
@@ -17,47 +19,18 @@ declare global {
 
 const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
 
-const plans = [
-  {
-    name: "Free",
-    price: "$0",
-    period: "",
-    description: "Get started with basic support",
-    features: [
-      "25-minute sessions",
-      "Mental health support",
-      "Basic conversation memory",
-      "Safe & private space",
-    ],
-    cta: "Start Free",
-    highlighted: false,
-  },
-  {
-    name: "Premium",
-    price: "$9.99",
-    period: "/month",
-    description: "Unlimited support for your journey",
-    features: [
-      "Unlimited session length",
-      "Full conversation history",
-      "Deep personalized memory",
-      "Priority response time",
-      "Advanced coping techniques",
-      "Progress tracking",
-    ],
-    cta: "Subscribe Now",
-    highlighted: true,
-  },
-];
+const ORDER: PlanId[] = ["free", "student", "premium", "pro"];
 
 const Pricing = () => {
-  const { user, session } = useAuth();
-  const { isPremium, loading } = useProfile();
+  const { user } = useAuth();
+  const { profile, loading } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
+  const [studentDialogOpen, setStudentDialogOpen] = useState(false);
 
-  // Initialize Paddle.js
+  const currentPlan = (profile?.plan as PlanId) || "free";
+
   useEffect(() => {
     if (window.Paddle) {
       window.Paddle.Environment.set("sandbox");
@@ -65,8 +38,7 @@ const Pricing = () => {
         seller: 56606,
         eventCallback: (event: any) => {
           if (event.name === "checkout.completed") {
-            toast({ title: "Payment successful! 🎉", description: "Welcome to Premium!" });
-            // Refresh profile to pick up the webhook-updated plan
+            toast({ title: "Payment successful! 🎉", description: "Welcome aboard!" });
             setTimeout(() => navigate("/home"), 2000);
           }
         },
@@ -74,47 +46,40 @@ const Pricing = () => {
     }
   }, [navigate, toast]);
 
-  const handleCheckout = useCallback(async () => {
+  const handleCheckout = useCallback(async (planId: PlanId) => {
     if (!user) {
       toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
       return;
     }
+    if (planId === "student" && !profile?.student_verified_email) {
+      setStudentDialogOpen(true);
+      return;
+    }
 
-    setCheckoutLoading(true);
+    setCheckoutLoading(planId);
     try {
+      // NOTE: Premium uses real Paddle price; Student/Pro reuse same checkout until dedicated price IDs are provided
       const response = await supabase.functions.invoke("paddle-checkout", {
-        body: {
-          user_id: user.id,
-          email: user.email,
-          price_id: PADDLE_PRICE_ID,
-        },
+        body: { user_id: user.id, email: user.email, price_id: PADDLE_PRICE_ID },
       });
-
       if (response.error || !response.data?.transaction_id) {
         throw new Error(response.error?.message || "Could not create checkout");
       }
-
-      // Open Paddle overlay checkout with the transaction ID
       if (window.Paddle) {
-        window.Paddle.Checkout.open({
-          transactionId: response.data.transaction_id,
-        });
-      } else {
-        throw new Error("Paddle.js not loaded");
-      }
+        window.Paddle.Checkout.open({ transactionId: response.data.transaction_id });
+      } else throw new Error("Paddle.js not loaded");
     } catch (err: any) {
-      console.error("Checkout error:", err);
       toast({ title: "Checkout failed", description: err.message || "Please try again.", variant: "destructive" });
     } finally {
-      setCheckoutLoading(false);
+      setCheckoutLoading(null);
     }
-  }, [user, toast]);
+  }, [user, profile, toast]);
 
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
       <section className="pt-28 pb-20 px-4">
-        <div className="container mx-auto max-w-4xl">
+        <div className="container mx-auto max-w-7xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -122,89 +87,111 @@ const Pricing = () => {
           >
             <Heart className="h-8 w-8 text-primary fill-primary mx-auto mb-4" />
             <h1 className="font-display font-extrabold text-4xl md:text-5xl text-foreground mb-4">
-              Simple, Caring <span className="text-gradient-primary">Pricing</span>
+              Find the plan that <span className="text-gradient-primary">fits you</span>
             </h1>
             <p className="text-muted-foreground text-lg max-w-md mx-auto">
-              Invest in your mental wellness. Cancel anytime.
+              Affordable mental support — built for everyone. Cancel anytime.
             </p>
           </motion.div>
 
-          {isPremium && (
+          {currentPlan !== "free" && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8"
+              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8 max-w-xl mx-auto"
             >
               <Sparkles className="h-6 w-6 text-primary mx-auto mb-2" />
-              <p className="font-display font-bold text-foreground">You're a Premium member! 💜</p>
-              <p className="text-muted-foreground text-sm">Enjoy unlimited sessions and deep insights.</p>
+              <p className="font-display font-bold text-foreground capitalize">You're on the {currentPlan} plan 💜</p>
             </motion.div>
           )}
 
-          <div className="grid md:grid-cols-2 gap-8">
-            {plans.map((plan, i) => (
-              <motion.div
-                key={plan.name}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.15 }}
-                className={`rounded-2xl p-8 border ${
-                  plan.highlighted
-                    ? "bg-primary text-primary-foreground shadow-elevated relative"
-                    : "bg-card shadow-card"
-                }`}
-              >
-                {plan.highlighted && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <span className="bg-secondary text-secondary-foreground text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" /> Most Popular
-                    </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {ORDER.map((planId, i) => {
+              const meta = PLAN_META[planId];
+              const isCurrent = currentPlan === planId;
+              const isHighlighted = !!meta.highlight;
+              return (
+                <motion.div
+                  key={planId}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                  className={`rounded-2xl p-6 border flex flex-col ${
+                    isHighlighted
+                      ? "bg-gradient-to-br from-primary/10 to-secondary/20 border-primary/40 shadow-elevated relative"
+                      : "bg-card shadow-card"
+                  }`}
+                >
+                  {isHighlighted && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                      <span className="bg-secondary text-secondary-foreground text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                        <GraduationCap className="h-3 w-3" /> Best Value
+                      </span>
+                    </div>
+                  )}
+                  <h3 className="font-display font-bold text-xl mb-1">
+                    {meta.emoji && <span className="mr-1">{meta.emoji}</span>}
+                    {meta.label}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mb-4">{meta.tagline}</p>
+                  <div className="flex items-baseline gap-1 mb-6">
+                    <span className="font-display font-extrabold text-3xl text-foreground">{meta.price}</span>
                   </div>
-                )}
-                <h3 className="font-display font-bold text-xl mb-1">{plan.name}</h3>
-                <p className={`text-sm mb-4 ${plan.highlighted ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                  {plan.description}
-                </p>
-                <div className="flex items-baseline gap-1 mb-6">
-                  <span className="font-display font-extrabold text-4xl">{plan.price}</span>
-                  {plan.period && <span className={`text-sm ${plan.highlighted ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.period}</span>}
-                </div>
-                <ul className="space-y-3 mb-8">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-sm">
-                      <Check className={`h-4 w-4 flex-shrink-0 ${plan.highlighted ? "text-secondary" : "text-primary"}`} />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                {plan.highlighted ? (
-                  isPremium ? (
+                  <ul className="space-y-2.5 mb-6 flex-1">
+                    {meta.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2 text-sm text-foreground">
+                        <Check className="h-4 w-4 flex-shrink-0 text-primary mt-0.5" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {planId === "free" ? (
+                    <Link to={user ? "/home" : "/login?signup=true"}>
+                      <Button className="w-full font-display font-bold" variant="outline" size="lg">
+                        {user ? "Current" : "Get Started"}
+                      </Button>
+                    </Link>
+                  ) : isCurrent ? (
                     <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
                       Current Plan
                     </Button>
                   ) : (
                     <Button
                       className="w-full font-display font-bold shadow-soft"
-                      variant="secondary"
+                      variant={isHighlighted ? "default" : "default"}
                       size="lg"
-                      onClick={handleCheckout}
-                      disabled={loading || checkoutLoading}
+                      onClick={() => handleCheckout(planId)}
+                      disabled={loading || checkoutLoading !== null}
                     >
-                      {checkoutLoading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</> : plan.cta}
+                      {checkoutLoading === planId ? (
+                        <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</>
+                      ) : planId === "student" && !profile?.student_verified_email ? (
+                        "Verify student email"
+                      ) : (
+                        `Choose ${meta.label}`
+                      )}
                     </Button>
-                  )
-                ) : (
-                  <Link to={user ? "/chat" : "/login?signup=true"}>
-                    <Button className="w-full font-display font-bold shadow-soft" variant="default" size="lg">
-                      {plan.cta}
-                    </Button>
-                  </Link>
-                )}
-              </motion.div>
-            ))}
+                  )}
+                </motion.div>
+              );
+            })}
           </div>
+
+          <p className="text-center text-xs text-muted-foreground mt-10 max-w-2xl mx-auto">
+            Student plan requires verification with a valid student email (.edu, .ac.uk, .edu.tr, etc.).
+            All paid plans include conversation memory and emotional insights tailored to your tier.
+          </p>
         </div>
       </section>
+
+      <StudentVerifyDialog
+        open={studentDialogOpen}
+        onOpenChange={setStudentDialogOpen}
+        onVerified={() => {
+          setStudentDialogOpen(false);
+          toast({ title: "Email verified!", description: "You can now subscribe to the Student plan." });
+        }}
+      />
     </div>
   );
 };
