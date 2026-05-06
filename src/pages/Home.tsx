@@ -330,7 +330,7 @@ const Home = () => {
           >
             <h2 className="font-display font-bold text-lg text-foreground mb-3">Continue Where You Left Off</h2>
             <button
-              onClick={() => navigate("/chat")}
+              onClick={() => enterChat()}
               className="w-full text-left bg-gradient-card rounded-2xl p-5 border shadow-card hover:shadow-elevated transition-shadow group"
             >
               <div className="flex items-start justify-between gap-3">
@@ -375,7 +375,7 @@ const Home = () => {
           transition={{ delay: 0.4, duration: 0.5 }}
           className="text-center"
         >
-          <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => navigate("/chat")}>
+          <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => enterChat()}>
             <Sparkles className="h-5 w-5" /> Open Free Chat
           </Button>
           {!isPremium && (
