@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useProfile } from "@/hooks/useProfile";
 import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
+import { useMonthlyUsage } from "@/hooks/useMonthlyUsage";
 
 type Message = {
   id: string;
@@ -41,6 +42,9 @@ const getErrorReply = (status: number, data: { error?: string; code?: string; re
     const waitTime = typeof data?.retryAfter === "number" ? ` Please wait about ${data.retryAfter} seconds and try again.` : " Please wait a bit and try again.";
     return `I'm getting a lot of requests right now, so I need a short pause.${waitTime} 💜`;
   }
+  if (data?.code === "monthly_limit_reached") {
+    return "You've reached your monthly usage limit. Upgrade your plan to continue our conversations this month. 💜";
+  }
   if (data?.code === "invalid_api_key") return "My AI connection needs to be updated before I can reply again. 💜";
   return "I'm having trouble connecting right now. Please try again in a moment. 💜";
 };
@@ -61,6 +65,8 @@ const Chat = () => {
   // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
   const { remainingSeconds, isLimitReached } = useUsageTracker(!isPremium);
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
+  const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
+  const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
 
   const handleVoiceResult = useCallback((text: string) => {
     setInput(prev => (prev ? prev + " " + text : text));
@@ -259,6 +265,7 @@ const Chat = () => {
       setMessages(prev => [...prev, botMsg]);
       await saveMessage(convId, "assistant", botContent);
       await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+      if (isPaidPlan) refetchMonthly();
     } catch {
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
