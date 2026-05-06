@@ -15,7 +15,7 @@ export const PLAN_META: Record<PlanId, { label: string; tagline: string; price: 
     label: "Free",
     tagline: "Try MindEase",
     price: "$0",
-    features: ["Basic chat support", "25 minutes total", "Mood tracking"],
+    features: ["Basic chat support", "25 minutes of conversation total", "Mood tracking"],
   },
   student: {
     label: "Student",
@@ -25,6 +25,7 @@ export const PLAN_META: Record<PlanId, { label: string; tagline: string; price: 
     highlight: true,
     features: [
       "Affordable mental support",
+      "Up to 200 messages per month",
       "Memory across sessions",
       "Basic emotional insights",
       "Requires verified student email",
@@ -36,6 +37,7 @@ export const PLAN_META: Record<PlanId, { label: string; tagline: string; price: 
     price: "$9.99/mo",
     features: [
       "Everything in Student",
+      "Up to 500 messages per month",
       "Emotional timeline",
       "Session summaries",
       "Deeper insights",
@@ -47,6 +49,7 @@ export const PLAN_META: Record<PlanId, { label: string; tagline: string; price: 
     price: "$19.99/mo",
     features: [
       "Everything in Premium",
+      "Up to 1000 messages per month",
       "Advanced pattern analysis",
       "Stronger personalization",
       "Extended conversations",

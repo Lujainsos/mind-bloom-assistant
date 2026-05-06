@@ -4,6 +4,16 @@ import { motion } from "framer-motion";
 import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote, Pencil, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
@@ -45,12 +55,13 @@ const sessionStarters = [
 const Home = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isPremium } = useProfile();
+  const { isPremium, isPaidPlan } = useProfile();
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
   const [todayMoodMap, setTodayMoodMap] = useState<Record<string, { id: string; note: string | null }>>({});
   const [editingMood, setEditingMood] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [pendingChatPath, setPendingChatPath] = useState<{ state?: any } | null>(null);
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
@@ -155,8 +166,28 @@ const Home = () => {
     toast({ title: "Note saved" });
   };
 
+  const enterChat = (state?: any) => {
+    if (isPaidPlan) {
+      navigate("/chat", state ? { state } : undefined);
+      return;
+    }
+    const seen = sessionStorage.getItem("free_timer_warning_shown");
+    if (seen) {
+      navigate("/chat", state ? { state } : undefined);
+      return;
+    }
+    setPendingChatPath({ state });
+  };
+
+  const confirmEnterChat = () => {
+    sessionStorage.setItem("free_timer_warning_shown", "1");
+    const target = pendingChatPath;
+    setPendingChatPath(null);
+    navigate("/chat", target?.state ? { state: target.state } : undefined);
+  };
+
   const startChatWithPrompt = (prompt: string) => {
-    navigate("/chat", { state: { initialPrompt: prompt } });
+    enterChat({ initialPrompt: prompt });
   };
 
   return (
@@ -299,7 +330,7 @@ const Home = () => {
           >
             <h2 className="font-display font-bold text-lg text-foreground mb-3">Continue Where You Left Off</h2>
             <button
-              onClick={() => navigate("/chat")}
+              onClick={() => enterChat()}
               className="w-full text-left bg-gradient-card rounded-2xl p-5 border shadow-card hover:shadow-elevated transition-shadow group"
             >
               <div className="flex items-start justify-between gap-3">
@@ -344,7 +375,7 @@ const Home = () => {
           transition={{ delay: 0.4, duration: 0.5 }}
           className="text-center"
         >
-          <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => navigate("/chat")}>
+          <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => enterChat()}>
             <Sparkles className="h-5 w-5" /> Open Free Chat
           </Button>
           {!isPremium && (
@@ -374,6 +405,23 @@ const Home = () => {
           <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
         </motion.button>
       </main>
+
+      <AlertDialog open={pendingChatPath !== null} onOpenChange={(open) => { if (!open) setPendingChatPath(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Heads up — your free time is limited</AlertDialogTitle>
+            <AlertDialogDescription>
+              On the Free plan you have <strong>25 minutes of conversation total</strong> — not per session. 
+              The timer keeps running once you enter, even if you leave the page or log out and come back later.
+              Try to stay until you feel done, so your time is well spent. 💜
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not now</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmEnterChat}>Enter session</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
