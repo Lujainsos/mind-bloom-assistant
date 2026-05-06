@@ -311,10 +311,20 @@ const Chat = () => {
         </div>
 
         <div className="p-3 border-t">
-          {isPremium ? (
+          {isPaidPlan ? (
             <div className="bg-primary/10 rounded-xl p-3 mb-3">
-              <p className="text-xs font-medium text-primary mb-1">Premium</p>
-              <p className="font-display font-bold text-sm text-primary">Unlimited Sessions 💜</p>
+              <p className="text-xs font-medium text-primary mb-1 capitalize">{currentPlan} Plan</p>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="font-display font-bold text-sm text-primary">Conversations</span>
+                <span className="text-xs text-primary/80">{monthlyUsed} / {monthlyLimit}</span>
+              </div>
+              <div className="w-full h-1.5 bg-primary/15 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all"
+                  style={{ width: `${Math.min(100, (monthlyUsed / Math.max(1, monthlyLimit)) * 100)}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-muted-foreground mt-1">Resets monthly</p>
             </div>
           ) : (
             <div className="bg-muted rounded-xl p-3 mb-3">
