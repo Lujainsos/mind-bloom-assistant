@@ -409,10 +409,23 @@ const Chat = () => {
 
         {isSessionExpired ? (
           <div className="p-4 border-t text-center">
-            <p className="text-muted-foreground text-sm mb-3">You've reached your free usage limit (25 minutes total).</p>
-            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">Upgrade to Premium — Unlimited 💜</Button></Link>
+            <p className="text-muted-foreground text-sm mb-3">
+              {isPaidPlan && monthlyReached
+                ? "You've reached your monthly conversation limit. Upgrade for more."
+                : "You've reached your free usage limit (25 minutes total)."}
+            </p>
+            <Link to="/pricing"><Button className="font-display font-bold shadow-soft">View upgrade options 💜</Button></Link>
           </div>
         ) : (
+          <>
+          {isPaidPlan && lowOnQuota && (
+            <div className="px-4 pt-3">
+              <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between">
+                <span>Running low this month — {monthlyLimit - monthlyUsed} conversations left.</span>
+                <Link to="/pricing" className="font-medium hover:underline">Upgrade →</Link>
+              </div>
+            </div>
+          )}
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
@@ -430,6 +443,7 @@ const Chat = () => {
             <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
+          </>
         )}
       </div>
     </div>
