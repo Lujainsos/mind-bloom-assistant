@@ -35,6 +35,7 @@ export const useProfile = () => {
   }, [fetchProfile]);
 
   const isPremium = profile?.plan === "premium";
+  const isPaidPlan = profile?.plan === "student" || profile?.plan === "premium" || profile?.plan === "pro";
 
-  return { profile, loading, isPremium, refetch: fetchProfile };
+  return { profile, loading, isPremium, isPaidPlan, refetch: fetchProfile };
 };
