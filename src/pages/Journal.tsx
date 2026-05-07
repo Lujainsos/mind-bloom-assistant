@@ -143,7 +143,7 @@ const Journal = () => {
         </motion.div>
 
         {/* Streak / progress */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-3 gap-3 mb-6" data-tour="journal-stats">
           <Card className="p-3 text-center">
             <div className="flex items-center justify-center gap-1 text-primary">
               <Flame className="h-4 w-4" />
@@ -167,7 +167,7 @@ const Journal = () => {
           </Card>
         </div>
 
-        <Card className="p-5 mb-6 bg-primary/5 border-primary/20">
+        <Card className="p-5 mb-6 bg-primary/5 border-primary/20" data-tour="journal-prompt">
           <p className="text-xs font-bold uppercase tracking-wider text-primary mb-2 flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> {t("journal.todaysPrompt")}
           </p>
@@ -184,7 +184,7 @@ const Journal = () => {
         </Card>
 
         {/* Date filter */}
-        <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <div className="flex items-center gap-2 mb-4 flex-wrap" data-tour="journal-filter">
           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             {t("journal.filterByDate")}:
           </span>
