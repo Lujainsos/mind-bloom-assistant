@@ -473,8 +473,16 @@ const Chat = () => {
       <div className="flex-1 flex flex-col">
         <div className="h-14 border-b flex items-center px-4 gap-3">
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
-          <Heart className="h-5 w-5 text-primary fill-primary" />
-          <span className="font-display font-bold text-foreground">MindEase Session</span>
+          <button
+            type="button"
+            onClick={() => navigate("/home")}
+            title="Back to home"
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            data-tour="brand"
+          >
+            <Heart className="h-5 w-5 text-primary fill-primary" />
+            <span className="font-display font-bold text-foreground">MindEase</span>
+          </button>
           <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
