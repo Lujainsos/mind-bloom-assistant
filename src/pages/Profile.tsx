@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import EmotionalTimeline from "@/components/EmotionalTimeline";
 import DeleteAccountDialog from "@/components/DeleteAccountDialog";
+import { PageTour } from "@/components/PageTour";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
@@ -127,6 +128,14 @@ const Profile = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <PageTour
+        id="profile"
+        steps={[
+          { selector: '[data-tour="profile-avatar"]', title: "Make it yours", body: "Set your display name and pick an avatar that feels like you." },
+          { selector: '[data-tour="profile-report"]', title: "Wellness report", body: "See your sessions, mood stats, and AI insights for the week or month." },
+          { selector: '[data-tour="profile-timeline"]', title: "Emotional timeline", body: "A gentle visual of your emotional patterns over time — never judgments." },
+        ]}
+      />
       <section className="pt-24 pb-16 px-4">
         <div className="container mx-auto max-w-3xl">
           <Button variant="ghost" size="sm" className="mb-4 gap-1" onClick={() => navigate("/home")}>
