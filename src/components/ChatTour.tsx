@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useCallback } from "react";
+import { useLayoutEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Sparkles, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -167,4 +167,8 @@ export const hasCompletedChatTour = () => {
 
 export const resetChatTour = () => {
   try { localStorage.removeItem(CHAT_TOUR_STORAGE_KEY); } catch {}
+};
+
+export const markChatTourCompletedLocally = () => {
+  try { localStorage.setItem(CHAT_TOUR_STORAGE_KEY, "1"); } catch {}
 };
