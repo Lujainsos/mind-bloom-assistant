@@ -725,7 +725,16 @@ const Chat = () => {
       <ChatTour
         steps={tourSteps}
         open={tourOpen}
-        onFinish={() => setTourOpen(false)}
+        onFinish={() => {
+          setTourOpen(false);
+          if (user) {
+            supabase
+              .from("profiles")
+              .update({ chat_tour_completed_at: new Date().toISOString() })
+              .eq("user_id", user.id)
+              .then(() => {});
+          }
+        }}
       />
     </div>
   );
