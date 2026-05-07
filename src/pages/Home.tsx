@@ -194,7 +194,14 @@ const Home = () => {
       <Navbar />
       <WelcomeModal />
       <OnboardingTour />
-      <HomeTour />
+      <PageTour
+        id="home"
+        steps={[
+          { selector: '[data-tour="home-mood"]', title: "Mood check-in", body: "Log how you're feeling. You can pick more than one — and add a note for context." },
+          { selector: '[data-tour="home-prompt"]', title: "Daily reflection", body: "A small prompt or quote to gently start your day." },
+          { selector: '[data-tour="home-starters"]', title: "Session starters", body: "Quick ways into a chat — anxious, overthinking, vent, calm, low, or reflect." },
+        ]}
+      />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
