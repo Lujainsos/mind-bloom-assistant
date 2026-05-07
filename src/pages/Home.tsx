@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote, Pencil, Check, X, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,25 +41,19 @@ const reflectivePrompts = [
 ];
 
 const moods = [
-  { key: "happy", label: "Happy", icon: Smile, color: "text-green-500", bg: "bg-green-500/10 hover:bg-green-500/20" },
-  { key: "neutral", label: "Neutral", icon: Meh, color: "text-yellow-500", bg: "bg-yellow-500/10 hover:bg-yellow-500/20" },
-  { key: "stressed", label: "Stressed", icon: Brain, color: "text-orange-500", bg: "bg-orange-500/10 hover:bg-orange-500/20" },
-  { key: "anxious", label: "Anxious", icon: CloudRain, color: "text-blue-500", bg: "bg-blue-500/10 hover:bg-blue-500/20" },
-  { key: "sad", label: "Sad", icon: Frown, color: "text-purple-500", bg: "bg-purple-500/10 hover:bg-purple-500/20" },
+  { key: "happy", icon: Smile, color: "text-green-500", bg: "bg-green-500/10 hover:bg-green-500/20" },
+  { key: "neutral", icon: Meh, color: "text-yellow-500", bg: "bg-yellow-500/10 hover:bg-yellow-500/20" },
+  { key: "stressed", icon: Brain, color: "text-orange-500", bg: "bg-orange-500/10 hover:bg-orange-500/20" },
+  { key: "anxious", icon: CloudRain, color: "text-blue-500", bg: "bg-blue-500/10 hover:bg-blue-500/20" },
+  { key: "sad", icon: Frown, color: "text-purple-500", bg: "bg-purple-500/10 hover:bg-purple-500/20" },
 ];
 
-const sessionStarters = [
-  "I feel anxious today",
-  "I'm overthinking things",
-  "I need to vent",
-  "Help me calm down",
-  "I'm feeling low",
-  "I want to reflect",
-];
+const starterKeys = ["anxious", "overthinking", "vent", "calm", "low", "reflect"] as const;
 
 const Home = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const { isPremium, isPaidPlan } = useProfile();
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
@@ -167,7 +162,7 @@ const Home = () => {
     }
     setTodayMoodMap((prev) => ({ ...prev, [moodKey]: { ...entry, note: trimmed || null } }));
     setEditingMood(null);
-    toast({ title: "Note saved" });
+    toast({ title: t("home.noteSaved") });
   };
 
   const enterChat = (state?: any) => {
@@ -211,9 +206,9 @@ const Home = () => {
           <img src={mascotImg} alt="MindEase" className="w-14 h-14 rounded-full object-cover shadow-soft" />
           <div>
             <h1 className="font-display font-extrabold text-2xl md:text-3xl text-foreground">
-              Welcome back, <span className="text-gradient-primary">{firstName}</span> 👋
+              {t("home.welcomeBack")}, <span className="text-gradient-primary">{firstName}</span> 👋
             </h1>
-            <p className="text-muted-foreground text-sm mt-0.5">How are you feeling today?</p>
+            <p className="text-muted-foreground text-sm mt-0.5">{t("home.howFeeling")}</p>
           </div>
         </motion.div>
 
@@ -227,7 +222,7 @@ const Home = () => {
           <Quote className="h-5 w-5 text-primary shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary mb-1">
-              {dailyPrompt.type === "quote" ? "Today's Reflection" : "A Question for You"}
+              {dailyPrompt.type === "quote" ? t("home.todayReflection") : t("home.questionForYou")}
             </p>
             <p className="text-sm text-foreground leading-relaxed">{dailyPrompt.text}</p>
           </div>
@@ -240,8 +235,8 @@ const Home = () => {
           transition={{ delay: 0.1, duration: 0.5 }}
           className="mb-8"
         >
-          <h2 className="font-display font-bold text-lg text-foreground mb-1">Daily Mood Check</h2>
-          <p className="text-xs text-muted-foreground mb-3">Select all that apply</p>
+          <h2 className="font-display font-bold text-lg text-foreground mb-1">{t("home.moodCheck")}</h2>
+          <p className="text-xs text-muted-foreground mb-3">{t("home.selectAll")}</p>
           <div className="flex flex-wrap gap-3">
             {moods.map((m) => {
               const Icon = m.icon;
@@ -257,14 +252,14 @@ const Home = () => {
                   }`}
                 >
                   <Icon className={`h-5 w-5 ${isSelected ? m.color : ""}`} />
-                  {m.label}
+                  {t(`home.moods.${m.key}`)}
                 </button>
               );
             })}
           </div>
           {selectedMoods.length > 0 && (
             <p className="text-xs text-muted-foreground mt-2">
-              {selectedMoods.length} mood{selectedMoods.length > 1 ? "s" : ""} logged today ✓ — tap again to remove
+              {t("home.moodsLogged", { count: selectedMoods.length })}
             </p>
           )}
 
@@ -282,7 +277,7 @@ const Home = () => {
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-2">
                         <Icon className={`h-4 w-4 ${m.color}`} />
-                        <span className="text-sm font-medium text-foreground">{m.label}</span>
+                        <span className="text-sm font-medium text-foreground">{t(`home.moods.${m.key}`)}</span>
                       </div>
                       {!isEditing && (
                         <button
@@ -290,7 +285,7 @@ const Home = () => {
                           className="text-xs text-primary hover:underline flex items-center gap-1"
                         >
                           <Pencil className="h-3 w-3" />
-                          {entry?.note ? "Edit note" : "Add note"}
+                          {entry?.note ? t("home.editNote") : t("home.addNote")}
                         </button>
                       )}
                     </div>
@@ -299,7 +294,7 @@ const Home = () => {
                         <Textarea
                           value={noteDraft}
                           onChange={(e) => setNoteDraft(e.target.value.slice(0, 280))}
-                          placeholder="What's behind this feeling? (optional)"
+                          placeholder={t("home.notePlaceholder")}
                           className="min-h-[60px] text-sm resize-none"
                           autoFocus
                         />
@@ -307,10 +302,10 @@ const Home = () => {
                           <span className="text-[10px] text-muted-foreground">{noteDraft.length}/280</span>
                           <div className="flex gap-2">
                             <Button size="sm" variant="ghost" onClick={() => setEditingMood(null)} className="h-7 px-2 gap-1">
-                              <X className="h-3 w-3" /> Cancel
+                              <X className="h-3 w-3" /> {t("common.cancel")}
                             </Button>
                             <Button size="sm" onClick={() => saveNote(moodKey)} className="h-7 px-2 gap-1">
-                              <Check className="h-3 w-3" /> Save
+                              <Check className="h-3 w-3" /> {t("common.save")}
                             </Button>
                           </div>
                         </div>
@@ -333,7 +328,7 @@ const Home = () => {
             transition={{ delay: 0.2, duration: 0.5 }}
             className="mb-8"
           >
-            <h2 className="font-display font-bold text-lg text-foreground mb-3">Continue Where You Left Off</h2>
+            <h2 className="font-display font-bold text-lg text-foreground mb-3">{t("home.continueSession")}</h2>
             <button
               onClick={() => enterChat()}
               className="w-full text-left bg-gradient-card rounded-2xl p-5 border shadow-card hover:shadow-elevated transition-shadow group"
@@ -356,20 +351,23 @@ const Home = () => {
           transition={{ delay: 0.3, duration: 0.5 }}
           className="mb-8"
         >
-          <h2 className="font-display font-bold text-lg text-foreground mb-3">Start a Session</h2>
+          <h2 className="font-display font-bold text-lg text-foreground mb-3">{t("home.startSession")}</h2>
           <div className="grid grid-cols-2 gap-3">
-            {sessionStarters.map((prompt) => (
-              <button
-                key={prompt}
-                onClick={() => startChatWithPrompt(prompt)}
-                className="bg-gradient-card rounded-xl p-4 border text-left hover:shadow-card transition-shadow group"
-              >
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{prompt}</span>
-                </div>
-              </button>
-            ))}
+            {starterKeys.map((key) => {
+              const label = t(`home.starters.${key}`);
+              return (
+                <button
+                  key={key}
+                  onClick={() => startChatWithPrompt(label)}
+                  className="bg-gradient-card rounded-xl p-4 border text-left hover:shadow-card transition-shadow group"
+                >
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{label}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </motion.section>
 
@@ -381,11 +379,11 @@ const Home = () => {
           className="text-center"
         >
           <Button size="lg" className="font-display font-bold text-base px-8 shadow-soft gap-2" onClick={() => enterChat()}>
-            <Sparkles className="h-5 w-5" /> Open Free Chat
+            <Sparkles className="h-5 w-5" /> {t("home.openChat")}
           </Button>
           {!isPremium && (
             <Button size="sm" variant="outline" className="ml-3 gap-1.5 font-medium" onClick={() => navigate("/pricing")}>
-              <Crown className="h-4 w-4" /> Upgrade
+              <Crown className="h-4 w-4" /> {t("home.upgrade")}
             </Button>
           )}
         </motion.div>
@@ -403,8 +401,8 @@ const Home = () => {
               <BarChart3 className="h-5 w-5 text-primary" />
             </div>
             <div className="text-left">
-              <p className="font-display font-bold text-foreground">Your Insights & Reports</p>
-              <p className="text-xs text-muted-foreground">Mood patterns, stats, and AI wellness insights</p>
+              <p className="font-display font-bold text-foreground">{t("home.insights")}</p>
+              <p className="text-xs text-muted-foreground">{t("home.insightsDesc")}</p>
             </div>
           </div>
           <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
@@ -423,8 +421,8 @@ const Home = () => {
               <BookOpen className="h-5 w-5 text-primary" />
             </div>
             <div className="text-left">
-              <p className="font-display font-bold text-foreground">Open Journal</p>
-              <p className="text-xs text-muted-foreground">Reflect daily with guided prompts</p>
+              <p className="font-display font-bold text-foreground">{t("home.openJournal")}</p>
+              <p className="text-xs text-muted-foreground">{t("home.journalDesc")}</p>
             </div>
           </div>
           <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
