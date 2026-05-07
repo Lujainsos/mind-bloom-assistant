@@ -25,6 +25,7 @@ import OnboardingTour from "@/components/OnboardingTour";
 import SleepEnergyTracker from "@/components/SleepEnergyTracker";
 import WordCloud from "@/components/WordCloud";
 import MonthlyReportButton from "@/components/MonthlyReportButton";
+import { PageTour } from "@/components/PageTour";
 import mascotImg from "@/assets/mascot.jpg";
 
 const reflectivePrompts = [
