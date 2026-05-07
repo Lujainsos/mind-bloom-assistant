@@ -16,7 +16,7 @@ import { WellnessTools } from "@/components/WellnessTools";
 import { ChatSettings } from "@/components/ChatSettings";
 import { SessionSummaryModal } from "@/components/SessionSummaryModal";
 import { useVoiceSettings } from "@/hooks/useVoiceSettings";
-import { ChatTour, hasCompletedChatTour, type TourStep } from "@/components/ChatTour";
+import { ChatTour, hasCompletedChatTour, markChatTourCompletedLocally, resetChatTour, type TourStep } from "@/components/ChatTour";
 
 type Message = {
   id: string;
@@ -89,9 +89,23 @@ const Chat = () => {
   // First-visit tutorial
   useEffect(() => {
     if (!user) return;
-    if (hasCompletedChatTour()) return;
-    const t = window.setTimeout(() => setTourOpen(true), 600);
-    return () => clearTimeout(t);
+    let cancelled = false;
+    (async () => {
+      // Check server-side completion first (cross-device)
+      const { data } = await supabase
+        .from("profiles")
+        .select("chat_tour_completed_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      if (data?.chat_tour_completed_at) {
+        markChatTourCompletedLocally();
+        return;
+      }
+      if (hasCompletedChatTour()) return;
+      window.setTimeout(() => { if (!cancelled) setTourOpen(true); }, 600);
+    })();
+    return () => { cancelled = true; };
   }, [user]);
 
   const tourSteps: TourStep[] = [
@@ -711,7 +725,16 @@ const Chat = () => {
       <ChatTour
         steps={tourSteps}
         open={tourOpen}
-        onFinish={() => setTourOpen(false)}
+        onFinish={() => {
+          setTourOpen(false);
+          if (user) {
+            supabase
+              .from("profiles")
+              .update({ chat_tour_completed_at: new Date().toISOString() })
+              .eq("user_id", user.id)
+              .then(() => {});
+          }
+        }}
       />
     </div>
   );

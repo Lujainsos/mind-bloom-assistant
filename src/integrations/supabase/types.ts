@@ -157,6 +157,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar: string | null
+          chat_tour_completed_at: string | null
           created_at: string
           id: string
           paddle_customer_id: string | null
@@ -168,6 +169,7 @@ export type Database = {
         }
         Insert: {
           avatar?: string | null
+          chat_tour_completed_at?: string | null
           created_at?: string
           id?: string
           paddle_customer_id?: string | null
@@ -179,6 +181,7 @@ export type Database = {
         }
         Update: {
           avatar?: string | null
+          chat_tour_completed_at?: string | null
           created_at?: string
           id?: string
           paddle_customer_id?: string | null

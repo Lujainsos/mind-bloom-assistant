@@ -162,8 +162,14 @@ export function ChatSettings({
         <Button
           variant="outline"
           className="gap-2"
-          onClick={() => {
+          onClick={async () => {
             resetChatTour();
+            if (user) {
+              await supabase
+                .from("profiles")
+                .update({ chat_tour_completed_at: null })
+                .eq("user_id", user.id);
+            }
             toast({ title: "Tutorial reset", description: "It will replay next time you open the chat." });
             onClose();
             // Soft reload so the tour mounts fresh
