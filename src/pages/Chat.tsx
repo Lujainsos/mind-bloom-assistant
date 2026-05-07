@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff, Wind, Anchor, Headphones, Settings as SettingsIcon, Check } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff, Wind, Anchor, Headphones, Settings as SettingsIcon, Check, StopCircle } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,6 +14,7 @@ import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
 import { useMonthlyUsage } from "@/hooks/useMonthlyUsage";
 import { WellnessTools } from "@/components/WellnessTools";
 import { ChatSettings } from "@/components/ChatSettings";
+import { SessionSummaryModal } from "@/components/SessionSummaryModal";
 import { useVoiceSettings } from "@/hooks/useVoiceSettings";
 
 type Message = {
@@ -64,6 +65,10 @@ const Chat = () => {
   const [wellnessTool, setWellnessTool] = useState<"breathing" | "grounding" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingVoiceConfirm, setPendingVoiceConfirm] = useState(false);
+  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [summaryConvId, setSummaryConvId] = useState<string | null>(null);
+  const [summaryReason, setSummaryReason] = useState<"ended" | "limit_reached">("ended");
+  const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -358,6 +363,26 @@ const Chat = () => {
 
   const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
 
+  // Auto-trigger session summary modal when free user hits 25-min limit
+  useEffect(() => {
+    if (isSessionExpired && !limitTriggeredRef.current && activeConversationId && messages.length > 2) {
+      limitTriggeredRef.current = true;
+      setSummaryConvId(activeConversationId);
+      setSummaryReason("limit_reached");
+      setSummaryModalOpen(true);
+    }
+  }, [isSessionExpired, activeConversationId, messages.length]);
+
+  const handleEndSession = () => {
+    if (!activeConversationId || messages.length <= 2) {
+      toast({ title: "Nothing to summarize yet", description: "Start a conversation first." });
+      return;
+    }
+    setSummaryConvId(activeConversationId);
+    setSummaryReason("ended");
+    setSummaryModalOpen(true);
+  };
+
   return (
     <div className="h-screen flex bg-background">
       {/* Sidebar */}
@@ -466,6 +491,18 @@ const Chat = () => {
                 <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
               </Button>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={handleEndSession}
+              title="End session and see summary"
+              className="gap-1.5 text-muted-foreground hover:text-primary"
+              disabled={!activeConversationId || messages.length <= 2}
+            >
+              <StopCircle className="h-4 w-4" />
+              <span className="hidden sm:inline text-xs">End session</span>
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -622,6 +659,21 @@ const Chat = () => {
           setMessages([welcomeMessage]);
           setActiveConversationId(null);
           loadConversations();
+        }}
+      />
+      <SessionSummaryModal
+        open={summaryModalOpen}
+        conversationId={summaryConvId}
+        reason={summaryReason}
+        isPaidPlan={isPaidPlan}
+        onClose={() => {
+          setSummaryModalOpen(false);
+          if (summaryReason === "ended") {
+            // Reset to a fresh chat after manual end
+            setMessages([welcomeMessage]);
+            setActiveConversationId(null);
+            loadConversations();
+          }
         }}
       />
     </div>
