@@ -5,7 +5,22 @@ type SpeechRecognitionEvent = Event & {
   resultIndex: number;
 };
 
-export function useSpeechRecognition(onResult: (text: string) => void) {
+type Options = {
+  onFinal?: (text: string) => void;
+  onInterim?: (text: string) => void;
+  continuous?: boolean;
+  lang?: string;
+};
+
+export function useSpeechRecognition(
+  onResultOrOptions: ((text: string) => void) | Options,
+  maybeOptions?: Options,
+) {
+  const opts: Options =
+    typeof onResultOrOptions === "function"
+      ? { onFinal: onResultOrOptions, ...(maybeOptions || {}) }
+      : onResultOrOptions;
+
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
 
@@ -20,14 +35,22 @@ export function useSpeechRecognition(onResult: (text: string) => void) {
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.continuous = false;
+    recognition.lang = opts.lang || "en-US";
+    recognition.interimResults = !!opts.onInterim;
+    recognition.continuous = !!opts.continuous;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
-      const transcript = event.results[0]?.[0]?.transcript;
-      if (transcript) onResult(transcript);
+      let finalText = "";
+      let interimText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        const t = res[0]?.transcript || "";
+        if (res.isFinal) finalText += t;
+        else interimText += t;
+      }
+      if (finalText && opts.onFinal) opts.onFinal(finalText.trim());
+      if (interimText && opts.onInterim) opts.onInterim(interimText.trim());
     };
 
     recognition.onend = () => setIsListening(false);
@@ -36,7 +59,7 @@ export function useSpeechRecognition(onResult: (text: string) => void) {
     recognitionRef.current = recognition;
     recognition.start();
     setIsListening(true);
-  }, [isSupported, isListening, onResult]);
+  }, [isSupported, isListening, opts]);
 
   const stop = useCallback(() => {
     recognitionRef.current?.stop();
