@@ -16,6 +16,7 @@ import { WellnessTools } from "@/components/WellnessTools";
 import { ChatSettings } from "@/components/ChatSettings";
 import { SessionSummaryModal } from "@/components/SessionSummaryModal";
 import { useVoiceSettings } from "@/hooks/useVoiceSettings";
+import { ChatTour, hasCompletedChatTour, type TourStep } from "@/components/ChatTour";
 
 type Message = {
   id: string;
@@ -68,6 +69,7 @@ const Chat = () => {
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryConvId, setSummaryConvId] = useState<string | null>(null);
   const [summaryReason, setSummaryReason] = useState<"ended" | "limit_reached">("ended");
+  const [tourOpen, setTourOpen] = useState(false);
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
@@ -83,6 +85,22 @@ const Chat = () => {
   const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
   const { settings: voiceSettings } = useVoiceSettings();
+
+  // First-visit tutorial
+  useEffect(() => {
+    if (!user) return;
+    if (hasCompletedChatTour()) return;
+    const t = window.setTimeout(() => setTourOpen(true), 600);
+    return () => clearTimeout(t);
+  }, [user]);
+
+  const tourSteps: TourStep[] = [
+    { selector: '[data-tour="mic"]', title: "Voice input", body: "Tap the mic to dictate instead of typing. Great when you'd rather talk it out." },
+    { selector: '[data-tour="voice-mode"]', title: "Voice mode", body: "Hands-free conversations — speak and MindEase replies. Customize auto-send in settings." },
+    { selector: '[data-tour="breathing"]', title: "Breathing exercise", body: "A quick guided breath when things feel overwhelming." },
+    { selector: '[data-tour="end-session"]', title: "End session", body: "Wrap up and get a gentle reflection — topic, emotional tone, and a small suggestion." },
+    { selector: '[data-tour="settings"]', title: "Chat settings", body: "Voice language, privacy & memory controls, and replay this tour anytime." },
+  ];
 
   const voiceModeRef = useRef(false);
   useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
