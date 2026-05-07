@@ -699,6 +699,11 @@ const Chat = () => {
           }
         }}
       />
+      <ChatTour
+        steps={tourSteps}
+        open={tourOpen}
+        onFinish={() => setTourOpen(false)}
+      />
     </div>
   );
 };
