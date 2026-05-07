@@ -483,6 +483,7 @@ const Chat = () => {
               onClick={() => setWellnessTool("breathing")}
               title="Breathing exercise"
               className="text-muted-foreground hover:text-primary"
+              data-tour="breathing"
             >
               <Wind className="h-4 w-4" />
             </Button>
@@ -504,6 +505,7 @@ const Chat = () => {
                 onClick={() => setVoiceMode(v => !v)}
                 title="Talk instead of typing"
                 className="gap-1.5"
+                data-tour="voice-mode"
               >
                 <Headphones className="h-4 w-4" />
                 <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
@@ -517,6 +519,7 @@ const Chat = () => {
               title="End session and see summary"
               className="gap-1.5 text-muted-foreground hover:text-primary"
               disabled={!activeConversationId || messages.length <= 2}
+              data-tour="end-session"
             >
               <StopCircle className="h-4 w-4" />
               <span className="hidden sm:inline text-xs">End session</span>
@@ -528,6 +531,7 @@ const Chat = () => {
               onClick={() => setSettingsOpen(true)}
               title="Chat settings"
               className="text-muted-foreground hover:text-primary"
+              data-tour="settings"
             >
               <SettingsIcon className="h-4 w-4" />
             </Button>
@@ -646,6 +650,7 @@ const Chat = () => {
                 disabled={isTyping}
                 className="shrink-0"
                 title={isListening ? "Stop recording" : "Start voice input"}
+                data-tour="mic"
               >
                 {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </Button>
