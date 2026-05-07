@@ -164,6 +164,7 @@ export type Database = {
           paddle_subscription_id: string | null
           plan: string
           student_verified_email: string | null
+          tours_completed: Json
           updated_at: string
           user_id: string
         }
@@ -176,6 +177,7 @@ export type Database = {
           paddle_subscription_id?: string | null
           plan?: string
           student_verified_email?: string | null
+          tours_completed?: Json
           updated_at?: string
           user_id: string
         }
@@ -188,6 +190,7 @@ export type Database = {
           paddle_subscription_id?: string | null
           plan?: string
           student_verified_email?: string | null
+          tours_completed?: Json
           updated_at?: string
           user_id?: string
         }

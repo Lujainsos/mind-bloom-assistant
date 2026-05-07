@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tours_completed jsonb NOT NULL DEFAULT '{}'::jsonb;
