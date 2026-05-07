@@ -388,7 +388,41 @@ const Chat = () => {
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
           <Heart className="h-5 w-5 text-primary fill-primary" />
           <span className="font-display font-bold text-foreground">MindEase Session</span>
-          <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">{formatTime(timeLeft)}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setWellnessTool("breathing")}
+              title="Breathing exercise"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <Wind className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setWellnessTool("grounding")}
+              title="Grounding exercise"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <Anchor className="h-4 w-4" />
+            </Button>
+            {micSupported && (
+              <Button
+                type="button"
+                size="sm"
+                variant={voiceMode ? "default" : "ghost"}
+                onClick={() => setVoiceMode(v => !v)}
+                title="Talk instead of typing"
+                className="gap-1.5"
+              >
+                <Headphones className="h-4 w-4" />
+                <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -477,12 +511,26 @@ const Chat = () => {
                 {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </Button>
             )}
-            <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
+            <div className="flex-1 relative">
+              <Input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
+                className="w-full"
+                disabled={isTyping}
+              />
+              {isListening && interim && (
+                <p className="absolute -top-5 left-2 text-[11px] text-muted-foreground italic truncate max-w-full pr-2">
+                  {interim}…
+                </p>
+              )}
+            </div>
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
           </>
         )}
       </div>
+      <WellnessTools open={!!wellnessTool} tool={wellnessTool} onClose={() => setWellnessTool(null)} />
     </div>
   );
 };
