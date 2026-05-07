@@ -16,7 +16,8 @@ import { WellnessTools } from "@/components/WellnessTools";
 import { ChatSettings } from "@/components/ChatSettings";
 import { SessionSummaryModal } from "@/components/SessionSummaryModal";
 import { useVoiceSettings } from "@/hooks/useVoiceSettings";
-import { ChatTour, hasCompletedChatTour, markChatTourCompletedLocally, resetChatTour, type TourStep } from "@/components/ChatTour";
+import { ChatTour, type TourStep } from "@/components/ChatTour";
+import { usePageTour } from "@/hooks/usePageTour";
 
 type Message = {
   id: string;
@@ -69,7 +70,6 @@ const Chat = () => {
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryConvId, setSummaryConvId] = useState<string | null>(null);
   const [summaryReason, setSummaryReason] = useState<"ended" | "limit_reached">("ended");
-  const [tourOpen, setTourOpen] = useState(false);
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
@@ -86,27 +86,8 @@ const Chat = () => {
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
   const { settings: voiceSettings } = useVoiceSettings();
 
-  // First-visit tutorial
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    (async () => {
-      // Check server-side completion first (cross-device)
-      const { data } = await supabase
-        .from("profiles")
-        .select("chat_tour_completed_at")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      if (data?.chat_tour_completed_at) {
-        markChatTourCompletedLocally();
-        return;
-      }
-      if (hasCompletedChatTour()) return;
-      window.setTimeout(() => { if (!cancelled) setTourOpen(true); }, 600);
-    })();
-    return () => { cancelled = true; };
-  }, [user]);
+  // First-visit tutorial (per user, cross-device)
+  const chatTour = usePageTour("chat", { delayMs: 700 });
 
   const tourSteps: TourStep[] = [
     { selector: '[data-tour="brand"]', title: "MindEase = home", body: "Tap the MindEase logo any time to head back to your home dashboard." },
@@ -724,17 +705,8 @@ const Chat = () => {
       />
       <ChatTour
         steps={tourSteps}
-        open={tourOpen}
-        onFinish={() => {
-          setTourOpen(false);
-          if (user) {
-            supabase
-              .from("profiles")
-              .update({ chat_tour_completed_at: new Date().toISOString() })
-              .eq("user_id", user.id)
-              .then(() => {});
-          }
-        }}
+        open={chatTour.open}
+        onFinish={chatTour.finish}
       />
     </div>
   );
