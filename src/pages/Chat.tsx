@@ -95,6 +95,7 @@ const Chat = () => {
   }, [user]);
 
   const tourSteps: TourStep[] = [
+    { selector: '[data-tour="brand"]', title: "MindEase = home", body: "Tap the MindEase logo any time to head back to your home dashboard." },
     { selector: '[data-tour="mic"]', title: "Voice input", body: "Tap the mic to dictate instead of typing. Great when you'd rather talk it out." },
     { selector: '[data-tour="voice-mode"]', title: "Voice mode", body: "Hands-free conversations — speak and MindEase replies. Customize auto-send in settings." },
     { selector: '[data-tour="breathing"]', title: "Breathing exercise", body: "A quick guided breath when things feel overwhelming." },
