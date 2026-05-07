@@ -96,7 +96,7 @@ serve(async (req) => {
       });
     }
 
-    const { messages, isPremium, moodContext } = await req.json();
+    const { messages, isPremium, moodContext, calmHint } = await req.json();
     if (!Array.isArray(messages) || messages.length === 0) {
       return new Response(JSON.stringify({ error: "messages must be a non-empty array", code: "invalid_payload" }), {
         status: 400,
@@ -147,11 +147,17 @@ serve(async (req) => {
     }
 
     const lastUserMsg = [...messages].reverse().find((m: ChatMessage) => m.role === "user")?.content || "";
-    const mode = detectMode(lastUserMsg);
+    let mode = detectMode(lastUserMsg);
+    // If user is using voice or sending many rapid short messages, downshift to calmer/concise replies
+    if (calmHint && mode === "standard") mode = "light";
 
     const modeAddon = mode === "light" ? LIGHT_ADDON : mode === "deep" ? DEEP_ADDON : STANDARD_ADDON;
     const tierAddon = isPremiumish ? PREMIUM_ADDON : FREE_ADDON;
     let systemPrompt = BASE_SYSTEM_PROMPT + modeAddon + tierAddon;
+
+    if (calmHint) {
+      systemPrompt += `\n\nDELIVERY: The user is speaking aloud or sending rapid short messages. Reply calmly and concisely (1–3 short sentences). Soft, grounding tone. Avoid lists or long structure.`;
+    }
 
     if (Array.isArray(moodContext) && moodContext.length > 0) {
       const moodLines = moodContext

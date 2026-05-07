@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff, Wind, Anchor, Headphones } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,6 +12,7 @@ import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useProfile } from "@/hooks/useProfile";
 import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
 import { useMonthlyUsage } from "@/hooks/useMonthlyUsage";
+import { WellnessTools } from "@/components/WellnessTools";
 
 type Message = {
   id: string;
@@ -56,6 +57,10 @@ const Chat = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [interim, setInterim] = useState("");
+  const [wellnessTool, setWellnessTool] = useState<"breathing" | "grounding" | null>(null);
+  const lastSendsRef = useRef<number[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -68,11 +73,36 @@ const Chat = () => {
   const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
 
-  const handleVoiceResult = useCallback((text: string) => {
-    setInput(prev => (prev ? prev + " " + text : text));
+  const voiceModeRef = useRef(false);
+  useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
+
+  const handleVoiceFinal = useCallback((text: string) => {
+    setInterim("");
+    setInput(prev => {
+      const next = prev ? prev + " " + text : text;
+      if (voiceModeRef.current) {
+        // Auto-send shortly after finalizing in voice mode
+        setTimeout(() => {
+          const form = document.querySelector("form");
+          form?.requestSubmit();
+        }, 200);
+      }
+      return next;
+    });
   }, []);
 
-  const { isListening, isSupported: micSupported, toggle: toggleMic } = useSpeechRecognition(handleVoiceResult);
+  const handleVoiceInterim = useCallback((text: string) => setInterim(text), []);
+
+  const { isListening, isSupported: micSupported, start: micStart, stop: micStop, toggle: toggleMic } =
+    useSpeechRecognition({ onFinal: handleVoiceFinal, onInterim: handleVoiceInterim, continuous: true });
+
+  // When entering voice mode, auto-start the mic; stop when leaving
+  useEffect(() => {
+    if (!micSupported) return;
+    if (voiceMode && !isListening) micStart();
+    if (!voiceMode && isListening) micStop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceMode]);
 
   // Load conversations list
   const loadConversations = useCallback(async () => {
@@ -215,6 +245,13 @@ const Chat = () => {
     e.preventDefault();
     if (!input.trim() || isLimitReached || isTyping) return;
 
+    // Track recent send timestamps to detect rapid short messages
+    const now = Date.now();
+    lastSendsRef.current = [...lastSendsRef.current, now].filter(t => now - t < 60_000);
+    const rapidShort =
+      voiceMode ||
+      (lastSendsRef.current.length >= 3 && input.trim().length < 40);
+
     let convId = activeConversationId;
     if (!convId) {
       convId = await createNewConversation();
@@ -257,7 +294,7 @@ const Chat = () => {
           Authorization: `Bearer ${session?.access_token || PUBLISHABLE_KEY}`,
           apikey: PUBLISHABLE_KEY,
         },
-        body: JSON.stringify({ messages: historyForAI, isPremium, moodContext }),
+      body: JSON.stringify({ messages: historyForAI, isPremium, moodContext, calmHint: rapidShort }),
       });
       const data = await response.json().catch(() => null);
       const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
@@ -351,7 +388,41 @@ const Chat = () => {
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
           <Heart className="h-5 w-5 text-primary fill-primary" />
           <span className="font-display font-bold text-foreground">MindEase Session</span>
-          <span className="ml-auto text-sm text-muted-foreground font-display font-medium md:hidden">{formatTime(timeLeft)}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setWellnessTool("breathing")}
+              title="Breathing exercise"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <Wind className="h-4 w-4" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setWellnessTool("grounding")}
+              title="Grounding exercise"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <Anchor className="h-4 w-4" />
+            </Button>
+            {micSupported && (
+              <Button
+                type="button"
+                size="sm"
+                variant={voiceMode ? "default" : "ghost"}
+                onClick={() => setVoiceMode(v => !v)}
+                title="Talk instead of typing"
+                className="gap-1.5"
+              >
+                <Headphones className="h-4 w-4" />
+                <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -440,12 +511,26 @@ const Chat = () => {
                 {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </Button>
             )}
-            <Input value={input} onChange={e => setInput(e.target.value)} placeholder={isListening ? "Listening..." : "Share what's on your mind..."} className="flex-1" disabled={isTyping} />
+            <div className="flex-1 relative">
+              <Input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
+                className="w-full"
+                disabled={isTyping}
+              />
+              {isListening && interim && (
+                <p className="absolute -top-5 left-2 text-[11px] text-muted-foreground italic truncate max-w-full pr-2">
+                  {interim}…
+                </p>
+              )}
+            </div>
             <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
           </>
         )}
       </div>
+      <WellnessTools open={!!wellnessTool} tool={wellnessTool} onClose={() => setWellnessTool(null)} />
     </div>
   );
 };
