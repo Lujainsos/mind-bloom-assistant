@@ -95,6 +95,7 @@ const Chat = () => {
   }, [user]);
 
   const tourSteps: TourStep[] = [
+    { selector: '[data-tour="brand"]', title: "MindEase = home", body: "Tap the MindEase logo any time to head back to your home dashboard." },
     { selector: '[data-tour="mic"]', title: "Voice input", body: "Tap the mic to dictate instead of typing. Great when you'd rather talk it out." },
     { selector: '[data-tour="voice-mode"]', title: "Voice mode", body: "Hands-free conversations — speak and MindEase replies. Customize auto-send in settings." },
     { selector: '[data-tour="breathing"]', title: "Breathing exercise", body: "A quick guided breath when things feel overwhelming." },
@@ -473,8 +474,16 @@ const Chat = () => {
       <div className="flex-1 flex flex-col">
         <div className="h-14 border-b flex items-center px-4 gap-3">
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
-          <Heart className="h-5 w-5 text-primary fill-primary" />
-          <span className="font-display font-bold text-foreground">MindEase Session</span>
+          <button
+            type="button"
+            onClick={() => navigate("/home")}
+            title="Back to home"
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            data-tour="brand"
+          >
+            <Heart className="h-5 w-5 text-primary fill-primary" />
+            <span className="font-display font-bold text-foreground">MindEase</span>
+          </button>
           <div className="ml-auto flex items-center gap-1">
             <Button
               type="button"
