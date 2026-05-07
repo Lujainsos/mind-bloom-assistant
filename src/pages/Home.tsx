@@ -194,6 +194,7 @@ const Home = () => {
       <Navbar />
       <WelcomeModal />
       <OnboardingTour />
+      <HomeTour />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
