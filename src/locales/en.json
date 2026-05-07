@@ -11,10 +11,18 @@
     "resources": "Resources"
   },
   "home": {
-    "welcome": "Welcome back",
+    "welcomeBack": "Welcome back",
     "howFeeling": "How are you feeling today?",
     "moodCheck": "Daily Mood Check",
     "selectAll": "Select all that apply",
+    "moodsLogged_one": "{{count}} mood logged today ✓ — tap again to remove",
+    "moodsLogged_other": "{{count}} moods logged today ✓ — tap again to remove",
+    "addNote": "Add note",
+    "editNote": "Edit note",
+    "notePlaceholder": "What's behind this feeling? (optional)",
+    "noteSaved": "Note saved",
+    "noteSaveFail": "Couldn't save note",
+    "continueSession": "Continue Where You Left Off",
     "startSession": "Start a Session",
     "openChat": "Open Free Chat",
     "upgrade": "Upgrade",
@@ -22,13 +30,27 @@
     "insightsDesc": "Mood patterns, stats, and AI wellness insights",
     "todayReflection": "Today's Reflection",
     "questionForYou": "A Question for You",
-    "continueSession": "Continue Where You Left Off",
     "openJournal": "Open Journal",
     "journalDesc": "Reflect daily with guided prompts",
     "downloadReport": "Download Monthly Report",
     "sleepEnergy": "Sleep & Energy",
     "sleepHours": "Hours of sleep",
-    "energyLevel": "Energy level"
+    "energyLevel": "Energy level",
+    "starters": {
+      "anxious": "I feel anxious today",
+      "overthinking": "I'm overthinking things",
+      "vent": "I need to vent",
+      "calm": "Help me calm down",
+      "low": "I'm feeling low",
+      "reflect": "I want to reflect"
+    },
+    "moods": {
+      "happy": "Happy",
+      "neutral": "Neutral",
+      "stressed": "Stressed",
+      "anxious": "Anxious",
+      "sad": "Sad"
+    }
   },
   "journal": {
     "title": "Your Journal",
@@ -38,9 +60,21 @@
     "edit": "Edit",
     "delete": "Delete",
     "noEntries": "No journal entries yet. Start with today's prompt!",
+    "noEntriesForDate": "No entries on this date.",
     "saved": "Entry saved",
     "deleted": "Entry deleted",
-    "confirmDelete": "Delete this entry?"
+    "updated": "Entry updated",
+    "confirmDelete": "Delete this entry?",
+    "filterByDate": "Filter by date",
+    "allDates": "All dates",
+    "clearFilter": "Clear",
+    "edited": "edited",
+    "streak": "Day streak",
+    "streakLabel_one": "{{count}} day in a row",
+    "streakLabel_other": "{{count}} days in a row",
+    "totalEntries": "Total entries",
+    "thisMonth": "This month",
+    "pickDate": "Pick a date"
   },
   "resources": {
     "title": "Therapist & Mental Health Resources",

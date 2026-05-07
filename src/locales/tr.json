@@ -11,10 +11,18 @@
     "resources": "Kaynaklar"
   },
   "home": {
-    "welcome": "Tekrar hoş geldin",
+    "welcomeBack": "Tekrar hoş geldin",
     "howFeeling": "Bugün kendini nasıl hissediyorsun?",
     "moodCheck": "Günlük Ruh Hali",
     "selectAll": "Geçerli olanları seç",
+    "moodsLogged_one": "Bugün {{count}} ruh hali kaydedildi ✓ — kaldırmak için tekrar dokun",
+    "moodsLogged_other": "Bugün {{count}} ruh hali kaydedildi ✓ — kaldırmak için tekrar dokun",
+    "addNote": "Not ekle",
+    "editNote": "Notu düzenle",
+    "notePlaceholder": "Bu duygunun arkasında ne var? (isteğe bağlı)",
+    "noteSaved": "Not kaydedildi",
+    "noteSaveFail": "Not kaydedilemedi",
+    "continueSession": "Kaldığın Yerden Devam Et",
     "startSession": "Bir Seans Başlat",
     "openChat": "Sohbete Başla",
     "upgrade": "Yükselt",
@@ -22,13 +30,27 @@
     "insightsDesc": "Ruh hali, istatistikler ve içgörüler",
     "todayReflection": "Bugünün Düşüncesi",
     "questionForYou": "Senin İçin Bir Soru",
-    "continueSession": "Kaldığın Yerden Devam Et",
     "openJournal": "Günlüğü Aç",
     "journalDesc": "Rehberli sorularla günlük tut",
     "downloadReport": "Aylık Raporu İndir",
     "sleepEnergy": "Uyku ve Enerji",
     "sleepHours": "Uyku saati",
-    "energyLevel": "Enerji seviyesi"
+    "energyLevel": "Enerji seviyesi",
+    "starters": {
+      "anxious": "Bugün kaygılı hissediyorum",
+      "overthinking": "Çok fazla düşünüyorum",
+      "vent": "İçimi dökmem gerek",
+      "calm": "Sakinleşmeme yardım et",
+      "low": "Kendimi kötü hissediyorum",
+      "reflect": "Düşünmek istiyorum"
+    },
+    "moods": {
+      "happy": "Mutlu",
+      "neutral": "Nötr",
+      "stressed": "Stresli",
+      "anxious": "Kaygılı",
+      "sad": "Üzgün"
+    }
   },
   "journal": {
     "title": "Günlüğün",
@@ -38,9 +60,21 @@
     "edit": "Düzenle",
     "delete": "Sil",
     "noEntries": "Henüz günlük yok. Bugünün sorusuyla başla!",
+    "noEntriesForDate": "Bu tarihte kayıt yok.",
     "saved": "Kaydedildi",
     "deleted": "Silindi",
-    "confirmDelete": "Bu kayıt silinsin mi?"
+    "updated": "Güncellendi",
+    "confirmDelete": "Bu kayıt silinsin mi?",
+    "filterByDate": "Tarihe göre filtrele",
+    "allDates": "Tüm tarihler",
+    "clearFilter": "Temizle",
+    "edited": "düzenlendi",
+    "streak": "Günlük seri",
+    "streakLabel_one": "{{count}} gün üst üste",
+    "streakLabel_other": "{{count}} gün üst üste",
+    "totalEntries": "Toplam kayıt",
+    "thisMonth": "Bu ay",
+    "pickDate": "Tarih seç"
   },
   "resources": {
     "title": "Terapist ve Ruh Sağlığı Kaynakları",
