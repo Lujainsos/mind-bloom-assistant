@@ -466,6 +466,16 @@ const Chat = () => {
                 <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
               </Button>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSettingsOpen(true)}
+              title="Chat settings"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
@@ -541,6 +551,36 @@ const Chat = () => {
               </div>
             </div>
           )}
+          {pendingVoiceConfirm && voiceMode && (
+            <div className="px-4 pt-3">
+              <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <span className="truncate">Send this message?</span>
+                <div className="flex gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={cancelPendingAutoSend}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 px-2 text-xs gap-1"
+                    onClick={() => {
+                      setPendingVoiceConfirm(false);
+                      const form = document.querySelector("form");
+                      form?.requestSubmit();
+                    }}
+                  >
+                    <Check className="h-3 w-3" /> Send
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
@@ -558,7 +598,7 @@ const Chat = () => {
             <div className="flex-1 relative">
               <Input
                 value={input}
-                onChange={e => setInput(e.target.value)}
+                onChange={e => { setInput(e.target.value); cancelPendingAutoSend(); }}
                 placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
                 className="w-full"
                 disabled={isTyping}
@@ -575,6 +615,15 @@ const Chat = () => {
         )}
       </div>
       <WellnessTools open={!!wellnessTool} tool={wellnessTool} onClose={() => setWellnessTool(null)} />
+      <ChatSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onHistoryDeleted={() => {
+          setMessages([welcomeMessage]);
+          setActiveConversationId(null);
+          loadConversations();
+        }}
+      />
     </div>
   );
 };
