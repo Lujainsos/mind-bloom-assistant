@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "pricing": "Fiyatlandırma",
+    "howItWorks": "Nasıl Çalışır",
+    "crisis": "Kriz Desteği",
+    "admin": "Yönetici",
+    "login": "Giriş Yap",
+    "signup": "Başla",
+    "logout": "Çıkış Yap",
+    "journal": "Günlük",
+    "resources": "Kaynaklar"
+  },
+  "home": {
+    "welcome": "Tekrar hoş geldin",
+    "howFeeling": "Bugün kendini nasıl hissediyorsun?",
+    "moodCheck": "Günlük Ruh Hali",
+    "selectAll": "Geçerli olanları seç",
+    "startSession": "Bir Seans Başlat",
+    "openChat": "Sohbete Başla",
+    "upgrade": "Yükselt",
+    "insights": "İstatistikler ve Raporlar",
+    "insightsDesc": "Ruh hali, istatistikler ve içgörüler",
+    "todayReflection": "Bugünün Düşüncesi",
+    "questionForYou": "Senin İçin Bir Soru",
+    "continueSession": "Kaldığın Yerden Devam Et",
+    "openJournal": "Günlüğü Aç",
+    "journalDesc": "Rehberli sorularla günlük tut",
+    "downloadReport": "Aylık Raporu İndir",
+    "sleepEnergy": "Uyku ve Enerji",
+    "sleepHours": "Uyku saati",
+    "energyLevel": "Enerji seviyesi"
+  },
+  "journal": {
+    "title": "Günlüğün",
+    "todaysPrompt": "Bugünün Sorusu",
+    "writeHere": "Buraya yaz...",
+    "save": "Kaydet",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "noEntries": "Henüz günlük yok. Bugünün sorusuyla başla!",
+    "saved": "Kaydedildi",
+    "deleted": "Silindi",
+    "confirmDelete": "Bu kayıt silinsin mi?"
+  },
+  "resources": {
+    "title": "Terapist ve Ruh Sağlığı Kaynakları",
+    "subtitle": "Bölgendeki profesyonel desteği bul",
+    "selectCountry": "Ülkeni seç",
+    "hotlines": "Yardım Hatları",
+    "clinics": "Klinikler ve Merkezler",
+    "directories": "Online Rehberler",
+    "reading": "Önerilen Kitaplar"
+  },
+  "common": {
+    "cancel": "İptal",
+    "save": "Kaydet",
+    "loading": "Yükleniyor..."
+  }
+}

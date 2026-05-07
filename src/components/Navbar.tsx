@@ -1,11 +1,14 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, LogOut, Mail, Crown, LifeBuoy, Shield } from "lucide-react";
+import { Heart, LogOut, Mail, Crown, LifeBuoy, Shield, BookOpen, MapPin } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useRole } from "@/hooks/useRole";
 import { supabase } from "@/integrations/supabase/client";
 import UserAvatar from "@/components/UserAvatar";
+import ThemeToggle from "@/components/ThemeToggle";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useTranslation } from "react-i18next";
 import {
   HoverCard,
   HoverCardContent,
@@ -17,6 +20,7 @@ const Navbar = () => {
   const { isPremium, profile } = useProfile();
   const { isAdmin } = useRole();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const displayName =
     user?.user_metadata?.full_name ||
@@ -37,22 +41,32 @@ const Navbar = () => {
         </Link>
         <div className="hidden md:flex items-center gap-6">
           <Link to="/pricing" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm">
-            Pricing
+            {t("nav.pricing")}
           </Link>
           <Link to="/how-it-works" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm">
-            How It Works
+            {t("nav.howItWorks")}
+          </Link>
+          {user && (
+            <Link to="/journal" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm flex items-center gap-1">
+              <BookOpen className="h-3.5 w-3.5" /> {t("nav.journal")}
+            </Link>
+          )}
+          <Link to="/resources" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm flex items-center gap-1">
+            <MapPin className="h-3.5 w-3.5" /> {t("nav.resources")}
           </Link>
           <Link to="/crisis" className="text-muted-foreground hover:text-destructive transition-colors font-medium text-sm flex items-center gap-1">
-            <LifeBuoy className="h-3.5 w-3.5" /> Crisis Help
+            <LifeBuoy className="h-3.5 w-3.5" /> {t("nav.crisis")}
           </Link>
           {isAdmin && (
             <Link to="/admin" className="text-primary hover:text-primary/80 transition-colors font-medium text-sm flex items-center gap-1">
-              <Shield className="h-3.5 w-3.5" /> Admin
+              <Shield className="h-3.5 w-3.5" /> {t("nav.admin")}
             </Link>
           )}
         </div>
         {user ? (
           <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <ThemeToggle />
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>
                 <Link
@@ -90,16 +104,18 @@ const Navbar = () => {
               </HoverCardContent>
             </HoverCard>
             <Button variant="ghost" size="sm" onClick={handleLogout} className="font-medium gap-1">
-              <LogOut className="h-4 w-4" /> Log out
+              <LogOut className="h-4 w-4" /> {t("nav.logout")}
             </Button>
           </div>
         ) : (
           <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <ThemeToggle />
             <Link to="/login">
-              <Button variant="ghost" size="sm" className="font-medium">Log in</Button>
+              <Button variant="ghost" size="sm" className="font-medium">{t("nav.login")}</Button>
             </Link>
             <Link to="/login?signup=true">
-              <Button size="sm" className="font-medium">Get Started</Button>
+              <Button size="sm" className="font-medium">{t("nav.signup")}</Button>
             </Link>
           </div>
         )}

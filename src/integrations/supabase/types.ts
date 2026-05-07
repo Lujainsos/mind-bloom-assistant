@@ -38,6 +38,33 @@ export type Database = {
         }
         Relationships: []
       }
+      journal_entries: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          prompt: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          prompt?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          prompt?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           content: string
@@ -100,23 +127,29 @@ export type Database = {
       mood_entries: {
         Row: {
           created_at: string
+          energy_level: number | null
           id: string
           mood: string
           note: string | null
+          sleep_hours: number | null
           user_id: string
         }
         Insert: {
           created_at?: string
+          energy_level?: number | null
           id?: string
           mood: string
           note?: string | null
+          sleep_hours?: number | null
           user_id: string
         }
         Update: {
           created_at?: string
+          energy_level?: number | null
           id?: string
           mood?: string
           note?: string | null
+          sleep_hours?: number | null
           user_id?: string
         }
         Relationships: []

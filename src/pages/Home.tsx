@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote, Pencil, Check, X } from "lucide-react";
+import { Smile, Meh, Frown, CloudRain, Brain, MessageSquare, ArrowRight, Sparkles, Crown, BarChart3, Quote, Pencil, Check, X, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -20,6 +20,10 @@ import { useProfile } from "@/hooks/useProfile";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
 import WelcomeModal from "@/components/WelcomeModal";
+import OnboardingTour from "@/components/OnboardingTour";
+import SleepEnergyTracker from "@/components/SleepEnergyTracker";
+import WordCloud from "@/components/WordCloud";
+import MonthlyReportButton from "@/components/MonthlyReportButton";
 import mascotImg from "@/assets/mascot.jpg";
 
 const reflectivePrompts = [
@@ -194,6 +198,7 @@ const Home = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <WelcomeModal />
+      <OnboardingTour />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
@@ -404,6 +409,35 @@ const Home = () => {
           </div>
           <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
         </motion.button>
+
+        {/* Journal entry point */}
+        <motion.button
+          onClick={() => navigate("/journal")}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.55, duration: 0.5 }}
+          className="mt-4 w-full flex items-center justify-between bg-gradient-card border rounded-2xl p-5 shadow-card hover:shadow-elevated transition-shadow group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <BookOpen className="h-5 w-5 text-primary" />
+            </div>
+            <div className="text-left">
+              <p className="font-display font-bold text-foreground">Open Journal</p>
+              <p className="text-xs text-muted-foreground">Reflect daily with guided prompts</p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 text-primary group-hover:translate-x-1 transition-transform" />
+        </motion.button>
+
+        {/* Sleep & Energy + Word Cloud + Report */}
+        <div className="mt-8 space-y-4">
+          <SleepEnergyTracker />
+          <WordCloud />
+          <div className="flex justify-center pt-2">
+            <MonthlyReportButton />
+          </div>
+        </div>
       </main>
 
       <AlertDialog open={pendingChatPath !== null} onOpenChange={(open) => { if (!open) setPendingChatPath(null); }}>
