@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff, Wind, Anchor, Headphones } from "lucide-react";
+import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Trash2, Mic, MicOff, Wind, Anchor, Headphones, Settings as SettingsIcon, Check } from "lucide-react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,8 @@ import { useProfile } from "@/hooks/useProfile";
 import { useUsageTracker, FREE_LIMIT_SECONDS } from "@/hooks/useUsageTracker";
 import { useMonthlyUsage } from "@/hooks/useMonthlyUsage";
 import { WellnessTools } from "@/components/WellnessTools";
+import { ChatSettings } from "@/components/ChatSettings";
+import { useVoiceSettings } from "@/hooks/useVoiceSettings";
 
 type Message = {
   id: string;
@@ -60,7 +62,10 @@ const Chat = () => {
   const [voiceMode, setVoiceMode] = useState(false);
   const [interim, setInterim] = useState("");
   const [wellnessTool, setWellnessTool] = useState<"breathing" | "grounding" | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pendingVoiceConfirm, setPendingVoiceConfirm] = useState(false);
   const lastSendsRef = useRef<number[]>([]);
+  const autoSendTimerRef = useRef<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,20 +77,31 @@ const Chat = () => {
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
   const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
+  const { settings: voiceSettings } = useVoiceSettings();
 
   const voiceModeRef = useRef(false);
   useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
+  const voiceSettingsRef = useRef(voiceSettings);
+  useEffect(() => { voiceSettingsRef.current = voiceSettings; }, [voiceSettings]);
 
   const handleVoiceFinal = useCallback((text: string) => {
     setInterim("");
     setInput(prev => {
       const next = prev ? prev + " " + text : text;
       if (voiceModeRef.current) {
-        // Auto-send shortly after finalizing in voice mode
-        setTimeout(() => {
-          const form = document.querySelector("form");
-          form?.requestSubmit();
-        }, 200);
+        const mode = voiceSettingsRef.current.autoSend;
+        if (mode === "off") {
+          // user must press send manually
+        } else if (mode === "confirm") {
+          setPendingVoiceConfirm(true);
+        } else {
+          // delay
+          if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
+          autoSendTimerRef.current = window.setTimeout(() => {
+            const form = document.querySelector("form");
+            form?.requestSubmit();
+          }, voiceSettingsRef.current.delayMs);
+        }
       }
       return next;
     });
@@ -94,7 +110,25 @@ const Chat = () => {
   const handleVoiceInterim = useCallback((text: string) => setInterim(text), []);
 
   const { isListening, isSupported: micSupported, start: micStart, stop: micStop, toggle: toggleMic } =
-    useSpeechRecognition({ onFinal: handleVoiceFinal, onInterim: handleVoiceInterim, continuous: true });
+    useSpeechRecognition({
+      onFinal: handleVoiceFinal,
+      onInterim: handleVoiceInterim,
+      continuous: true,
+      lang: voiceSettings.lang,
+    });
+
+  // Cancel any pending auto-send when user types or stops voice mode
+  const cancelPendingAutoSend = useCallback(() => {
+    if (autoSendTimerRef.current) {
+      window.clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
+    setPendingVoiceConfirm(false);
+  }, []);
+
+  useEffect(() => {
+    if (!voiceMode) cancelPendingAutoSend();
+  }, [voiceMode, cancelPendingAutoSend]);
 
   // When entering voice mode, auto-start the mic; stop when leaving
   useEffect(() => {
@@ -194,6 +228,10 @@ const Chat = () => {
 
   const createNewConversation = async () => {
     if (!user) return null;
+    if (!voiceSettingsRef.current.memoryOptIn) {
+      // Use ephemeral in-memory id; do not persist
+      return `ephemeral-${Date.now()}`;
+    }
     const { data, error } = await supabase
       .from("conversations")
       .insert({ user_id: user.id, title: "New Session" })
@@ -208,6 +246,8 @@ const Chat = () => {
   };
 
   const saveMessage = async (conversationId: string, role: "user" | "assistant", content: string) => {
+    if (!voiceSettingsRef.current.memoryOptIn) return;
+    if (conversationId.startsWith("ephemeral-")) return;
     await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
   };
 
@@ -258,9 +298,11 @@ const Chat = () => {
       if (!convId) return;
       setActiveConversationId(convId);
       // Update title with first message snippet
-      const title = input.trim().slice(0, 50) || "New Session";
-      await supabase.from("conversations").update({ title }).eq("id", convId);
-      loadConversations();
+      if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
+        const title = input.trim().slice(0, 50) || "New Session";
+        await supabase.from("conversations").update({ title }).eq("id", convId);
+        loadConversations();
+      }
     }
 
     const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim(), timestamp: new Date() };
@@ -301,7 +343,9 @@ const Chat = () => {
       const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
       setMessages(prev => [...prev, botMsg]);
       await saveMessage(convId, "assistant", botContent);
-      await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+      if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
+        await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+      }
       if (isPaidPlan) refetchMonthly();
     } catch {
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
@@ -422,6 +466,16 @@ const Chat = () => {
                 <span className="hidden sm:inline text-xs">{voiceMode ? "Voice on" : "Voice mode"}</span>
               </Button>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSettingsOpen(true)}
+              title="Chat settings"
+              className="text-muted-foreground hover:text-primary"
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
@@ -497,6 +551,36 @@ const Chat = () => {
               </div>
             </div>
           )}
+          {pendingVoiceConfirm && voiceMode && (
+            <div className="px-4 pt-3">
+              <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+                <span className="truncate">Send this message?</span>
+                <div className="flex gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={cancelPendingAutoSend}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 px-2 text-xs gap-1"
+                    onClick={() => {
+                      setPendingVoiceConfirm(false);
+                      const form = document.querySelector("form");
+                      form?.requestSubmit();
+                    }}
+                  >
+                    <Check className="h-3 w-3" /> Send
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
           <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
@@ -514,7 +598,7 @@ const Chat = () => {
             <div className="flex-1 relative">
               <Input
                 value={input}
-                onChange={e => setInput(e.target.value)}
+                onChange={e => { setInput(e.target.value); cancelPendingAutoSend(); }}
                 placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
                 className="w-full"
                 disabled={isTyping}
@@ -531,6 +615,15 @@ const Chat = () => {
         )}
       </div>
       <WellnessTools open={!!wellnessTool} tool={wellnessTool} onClose={() => setWellnessTool(null)} />
+      <ChatSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onHistoryDeleted={() => {
+          setMessages([welcomeMessage]);
+          setActiveConversationId(null);
+          loadConversations();
+        }}
+      />
     </div>
   );
 };
