@@ -15,6 +15,7 @@ import { toast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { getDailyPrompt } from "@/lib/journalPrompts";
 import { cn } from "@/lib/utils";
+import { PageTour } from "@/components/PageTour";
 
 type Entry = {
   id: string;
@@ -126,6 +127,14 @@ const Journal = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <PageTour
+        id="journal"
+        steps={[
+          { selector: '[data-tour="journal-stats"]', title: "Your progress", body: "Track your streak, total entries, and how often you wrote this month." },
+          { selector: '[data-tour="journal-prompt"]', title: "Today's prompt", body: "A daily question to help you reflect. Just write what comes to mind." },
+          { selector: '[data-tour="journal-filter"]', title: "Browse by date", body: "Pick a date to revisit past entries — bold dates have entries." },
+        ]}
+      />
       <main className="container mx-auto px-4 pt-24 pb-16 max-w-2xl">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
           <h1 className="font-display font-bold text-3xl text-foreground flex items-center gap-2">
@@ -134,7 +143,7 @@ const Journal = () => {
         </motion.div>
 
         {/* Streak / progress */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-3 gap-3 mb-6" data-tour="journal-stats">
           <Card className="p-3 text-center">
             <div className="flex items-center justify-center gap-1 text-primary">
               <Flame className="h-4 w-4" />
@@ -158,7 +167,7 @@ const Journal = () => {
           </Card>
         </div>
 
-        <Card className="p-5 mb-6 bg-primary/5 border-primary/20">
+        <Card className="p-5 mb-6 bg-primary/5 border-primary/20" data-tour="journal-prompt">
           <p className="text-xs font-bold uppercase tracking-wider text-primary mb-2 flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> {t("journal.todaysPrompt")}
           </p>
@@ -175,7 +184,7 @@ const Journal = () => {
         </Card>
 
         {/* Date filter */}
-        <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <div className="flex items-center gap-2 mb-4 flex-wrap" data-tour="journal-filter">
           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             {t("journal.filterByDate")}:
           </span>

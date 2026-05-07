@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { countryResources } from "@/lib/resources";
+import { PageTour } from "@/components/PageTour";
 
 const Resources = () => {
   const { t } = useTranslation();
@@ -15,6 +16,13 @@ const Resources = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <PageTour
+        id="resources"
+        steps={[
+          { selector: '[data-tour="resources-country"]', title: "Pick your country", body: "Switch between Turkey, KKTC, and Sudan to see local hotlines and clinics." },
+          { selector: '[data-tour="resources-hotlines"]', title: "Crisis hotlines", body: "Tap a number to call directly. These are free, confidential support lines." },
+        ]}
+      />
       <main className="container mx-auto px-4 pt-24 pb-16 max-w-4xl">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mb-8 text-center">
           <h1 className="font-display font-bold text-3xl md:text-4xl text-foreground mb-2">
@@ -23,7 +31,7 @@ const Resources = () => {
           <p className="text-muted-foreground text-sm">{t("resources.subtitle")}</p>
         </motion.div>
 
-        <div className="mb-8">
+        <div className="mb-8" data-tour="resources-country">
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
             {t("resources.selectCountry")}
           </p>
@@ -42,7 +50,7 @@ const Resources = () => {
         </div>
 
         <div className="grid md:grid-cols-2 gap-4">
-          <Card className="p-5">
+          <Card className="p-5" data-tour="resources-hotlines">
             <h2 className="flex items-center gap-2 font-display font-bold text-foreground mb-3">
               <Phone className="h-4 w-4 text-primary" /> {t("resources.hotlines")}
             </h2>

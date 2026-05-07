@@ -25,6 +25,7 @@ import OnboardingTour from "@/components/OnboardingTour";
 import SleepEnergyTracker from "@/components/SleepEnergyTracker";
 import WordCloud from "@/components/WordCloud";
 import MonthlyReportButton from "@/components/MonthlyReportButton";
+import { PageTour } from "@/components/PageTour";
 import mascotImg from "@/assets/mascot.jpg";
 
 const reflectivePrompts = [
@@ -194,6 +195,14 @@ const Home = () => {
       <Navbar />
       <WelcomeModal />
       <OnboardingTour />
+      <PageTour
+        id="home"
+        steps={[
+          { selector: '[data-tour="home-mood"]', title: "Mood check-in", body: "Log how you're feeling. You can pick more than one — and add a note for context." },
+          { selector: '[data-tour="home-prompt"]', title: "Daily reflection", body: "A small prompt or quote to gently start your day." },
+          { selector: '[data-tour="home-starters"]', title: "Session starters", body: "Quick ways into a chat — anxious, overthinking, vent, calm, low, or reflect." },
+        ]}
+      />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
         {/* Welcome */}
@@ -218,6 +227,7 @@ const Home = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.05 }}
           className="bg-primary/5 border border-primary/10 rounded-2xl p-4 mb-8 flex gap-3 items-start"
+          data-tour="home-prompt"
         >
           <Quote className="h-5 w-5 text-primary shrink-0 mt-0.5" />
           <div>
@@ -234,6 +244,7 @@ const Home = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.5 }}
           className="mb-8"
+          data-tour="home-mood"
         >
           <h2 className="font-display font-bold text-lg text-foreground mb-1">{t("home.moodCheck")}</h2>
           <p className="text-xs text-muted-foreground mb-3">{t("home.selectAll")}</p>
@@ -350,6 +361,7 @@ const Home = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.5 }}
           className="mb-8"
+          data-tour="home-starters"
         >
           <h2 className="font-display font-bold text-lg text-foreground mb-3">{t("home.startSession")}</h2>
           <div className="grid grid-cols-2 gap-3">

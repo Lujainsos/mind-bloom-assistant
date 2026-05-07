@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/select";
 import { useVoiceSettings, SUPPORTED_LANGS, AutoSendMode } from "@/hooks/useVoiceSettings";
 import { Loader2, Trash2, Globe, Mic, Shield, PlayCircle } from "lucide-react";
-import { resetChatTour } from "@/components/ChatTour";
+import { clearTourCompletedLocal } from "@/hooks/usePageTour";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -163,12 +163,17 @@ export function ChatSettings({
           variant="outline"
           className="gap-2"
           onClick={async () => {
-            resetChatTour();
+            clearTourCompletedLocal("chat");
             if (user) {
-              await supabase
+              const { data } = await supabase
                 .from("profiles")
-                .update({ chat_tour_completed_at: null })
-                .eq("user_id", user.id);
+                .select("tours_completed")
+                .eq("user_id", user.id)
+                .maybeSingle();
+              const current = (data?.tours_completed as Record<string, string> | null) ?? {};
+              const next = { ...current };
+              delete next.chat;
+              await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
             }
             toast({ title: "Tutorial reset", description: "It will replay next time you open the chat." });
             onClose();

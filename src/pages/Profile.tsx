@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import EmotionalTimeline from "@/components/EmotionalTimeline";
 import DeleteAccountDialog from "@/components/DeleteAccountDialog";
+import { PageTour } from "@/components/PageTour";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
@@ -127,6 +128,14 @@ const Profile = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
+      <PageTour
+        id="profile"
+        steps={[
+          { selector: '[data-tour="profile-avatar"]', title: "Make it yours", body: "Set your display name and pick an avatar that feels like you." },
+          { selector: '[data-tour="profile-report"]', title: "Wellness report", body: "See your sessions, mood stats, and AI insights for the week or month." },
+          { selector: '[data-tour="profile-timeline"]', title: "Emotional timeline", body: "A gentle visual of your emotional patterns over time — never judgments." },
+        ]}
+      />
       <section className="pt-24 pb-16 px-4">
         <div className="container mx-auto max-w-3xl">
           <Button variant="ghost" size="sm" className="mb-4 gap-1" onClick={() => navigate("/home")}>
@@ -138,6 +147,7 @@ const Profile = () => {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             className="bg-card rounded-2xl p-6 shadow-card mb-6"
+            data-tour="profile-avatar"
           >
             <div className="flex items-center gap-4 mb-6">
               <UserAvatar avatarKey={profile?.avatar} className="h-16 w-16" iconClassName="h-8 w-8" />
@@ -203,6 +213,7 @@ const Profile = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
             className="bg-card rounded-2xl p-6 shadow-card"
+            data-tour="profile-report"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display font-bold text-lg flex items-center gap-2">
@@ -352,6 +363,7 @@ const Profile = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
             className="bg-card rounded-2xl p-6 shadow-card mt-6"
+            data-tour="profile-timeline"
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display font-bold text-lg flex items-center gap-2">
