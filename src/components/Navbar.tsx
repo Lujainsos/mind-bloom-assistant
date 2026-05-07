@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, LogOut, Mail, Crown, LifeBuoy, Shield, BookOpen, MapPin } from "lucide-react";
+import { Heart, LogOut, Mail, Crown, LifeBuoy, Shield, BookOpen, MapPin, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useRole } from "@/hooks/useRole";
@@ -9,6 +9,8 @@ import UserAvatar from "@/components/UserAvatar";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useState } from "react";
 import {
   HoverCard,
   HoverCardContent,
@@ -21,6 +23,7 @@ const Navbar = () => {
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const displayName =
     user?.user_metadata?.full_name ||
@@ -65,6 +68,25 @@ const Navbar = () => {
         </div>
         {user ? (
           <div className="flex items-center gap-3">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-72">
+                <nav className="flex flex-col gap-4 mt-8">
+                  <Link to="/pricing" onClick={() => setMobileOpen(false)} className="text-foreground font-medium">{t("nav.pricing")}</Link>
+                  <Link to="/how-it-works" onClick={() => setMobileOpen(false)} className="text-foreground font-medium">{t("nav.howItWorks")}</Link>
+                  <Link to="/journal" onClick={() => setMobileOpen(false)} className="text-foreground font-medium flex items-center gap-2"><BookOpen className="h-4 w-4" /> {t("nav.journal")}</Link>
+                  <Link to="/resources" onClick={() => setMobileOpen(false)} className="text-foreground font-medium flex items-center gap-2"><MapPin className="h-4 w-4" /> {t("nav.resources")}</Link>
+                  <Link to="/crisis" onClick={() => setMobileOpen(false)} className="text-destructive font-medium flex items-center gap-2"><LifeBuoy className="h-4 w-4" /> {t("nav.crisis")}</Link>
+                  {isAdmin && (
+                    <Link to="/admin" onClick={() => setMobileOpen(false)} className="text-primary font-medium flex items-center gap-2"><Shield className="h-4 w-4" /> {t("nav.admin")}</Link>
+                  )}
+                </nav>
+              </SheetContent>
+            </Sheet>
             <LanguageSwitcher />
             <ThemeToggle />
             <HoverCard openDelay={100} closeDelay={200}>
@@ -109,6 +131,21 @@ const Navbar = () => {
           </div>
         ) : (
           <div className="flex items-center gap-3">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-72">
+                <nav className="flex flex-col gap-4 mt-8">
+                  <Link to="/pricing" onClick={() => setMobileOpen(false)} className="text-foreground font-medium">{t("nav.pricing")}</Link>
+                  <Link to="/how-it-works" onClick={() => setMobileOpen(false)} className="text-foreground font-medium">{t("nav.howItWorks")}</Link>
+                  <Link to="/resources" onClick={() => setMobileOpen(false)} className="text-foreground font-medium flex items-center gap-2"><MapPin className="h-4 w-4" /> {t("nav.resources")}</Link>
+                  <Link to="/crisis" onClick={() => setMobileOpen(false)} className="text-destructive font-medium flex items-center gap-2"><LifeBuoy className="h-4 w-4" /> {t("nav.crisis")}</Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
             <LanguageSwitcher />
             <ThemeToggle />
             <Link to="/login">
