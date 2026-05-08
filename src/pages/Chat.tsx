@@ -149,7 +149,7 @@ const Chat = () => {
     lastInterimRef.current = text;
   }, []);
 
-  const { isListening, isSupported: micSupported, start: micStart, stop: micStop, toggle: toggleMic } =
+  const { isListening, isSupported: micSupported, start: micStart, stop: micStop } =
     useSpeechRecognition({
       onFinal: handleVoiceFinal,
       onInterim: handleVoiceInterim,
@@ -337,6 +337,7 @@ const Chat = () => {
     e.preventDefault();
     const pendingText = commitPendingVoiceText().trim();
     if (!pendingText || isLimitReached || isTyping) return;
+    if (isListening) micStop();
 
     // Track recent send timestamps to detect rapid short messages
     const now = Date.now();
