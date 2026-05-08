@@ -102,9 +102,13 @@ const Chat = () => {
   useEffect(() => { voiceModeRef.current = voiceMode; }, [voiceMode]);
   const voiceSettingsRef = useRef(voiceSettings);
   useEffect(() => { voiceSettingsRef.current = voiceSettings; }, [voiceSettings]);
+  // Track latest interim transcript so we can flush it if the mic stops
+  // before a "final" result is emitted (common in Chrome when user taps stop).
+  const lastInterimRef = useRef("");
 
   const handleVoiceFinal = useCallback((text: string) => {
     setInterim("");
+    lastInterimRef.current = "";
     setInput(prev => {
       const next = prev ? prev + " " + text : text;
       if (voiceModeRef.current) {
@@ -126,7 +130,10 @@ const Chat = () => {
     });
   }, []);
 
-  const handleVoiceInterim = useCallback((text: string) => setInterim(text), []);
+  const handleVoiceInterim = useCallback((text: string) => {
+    setInterim(text);
+    lastInterimRef.current = text;
+  }, []);
 
   const { isListening, isSupported: micSupported, start: micStart, stop: micStop, toggle: toggleMic } =
     useSpeechRecognition({
@@ -135,6 +142,21 @@ const Chat = () => {
       continuous: true,
       lang: voiceSettings.lang,
     });
+
+  // Stops the mic and commits any uncommitted interim transcript into the input,
+  // so the user can press Send right after tapping Stop.
+  const stopMicAndCommit = useCallback(() => {
+    const pending = lastInterimRef.current.trim();
+    if (pending) {
+      handleVoiceFinal(pending);
+    }
+    micStop();
+  }, [handleVoiceFinal, micStop]);
+
+  const toggleMicSafe = useCallback(() => {
+    if (isListening) stopMicAndCommit();
+    else micStart();
+  }, [isListening, stopMicAndCommit, micStart]);
 
   // Cancel any pending auto-send when user types or stops voice mode
   const cancelPendingAutoSend = useCallback(() => {
@@ -153,7 +175,7 @@ const Chat = () => {
   useEffect(() => {
     if (!micSupported) return;
     if (voiceMode && !isListening) micStart();
-    if (!voiceMode && isListening) micStop();
+    if (!voiceMode && isListening) stopMicAndCommit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceMode]);
 
@@ -650,7 +672,7 @@ const Chat = () => {
                 type="button"
                 size="icon"
                 variant={isListening ? "destructive" : "outline"}
-                onClick={toggleMic}
+                onClick={toggleMicSafe}
                 disabled={isTyping}
                 className="shrink-0"
                 title={isListening ? "Stop recording" : "Start voice input"}
