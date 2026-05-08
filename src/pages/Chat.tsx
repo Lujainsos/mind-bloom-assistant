@@ -579,6 +579,16 @@ const Chat = () => {
             >
               <SettingsIcon className="h-4 w-4" />
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={voiceDebugOpen ? "default" : "ghost"}
+              onClick={() => setVoiceDebugOpen(v => !v)}
+              title="Toggle voice debug panel"
+              className="text-xs"
+            >
+              🎙 Debug
+            </Button>
           </div>
         </div>
 
