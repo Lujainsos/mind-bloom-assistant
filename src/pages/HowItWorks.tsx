@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Heart, MessageCircle, UserPlus, Clock, Shield, Sparkles, Brain, BarChart3, TrendingUp, Lock } from "lucide-react";
+import { Heart, MessageCircle, UserPlus, Clock, Shield, Sparkles, Brain, BarChart3, TrendingUp, Lock, Mic, BookOpen, FileText, LifeBuoy, Moon, Languages, GraduationCap, Compass, StopCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
@@ -41,6 +41,19 @@ const tips = [
   "MindEase focuses on mental health topics only.",
   "MindEase remembers your conversations to better support you.",
   "This is not a replacement for professional therapy. Seek help if needed.",
+];
+
+const whatsNew = [
+  { icon: StopCircle, title: "End Session & get insights", description: "Premium users can wrap a chat anytime to receive a calm summary — dominant emotion, topic, triggers, and a gentle suggestion." },
+  { icon: Mic, title: "Voice input", description: "Tap the mic to dictate your message instead of typing. Great for venting on hard days." },
+  { icon: BookOpen, title: "Journal with daily prompts", description: "Write freely or follow a guided prompt. Track your streak and revisit past entries from a calendar view." },
+  { icon: BarChart3, title: "Sleep & energy tracking", description: "Log how you slept and your energy level alongside mood — see how they shape your week." },
+  { icon: FileText, title: "Monthly wellness report", description: "Generate a PDF that summarizes your moods, patterns, and reflections for the past month." },
+  { icon: LifeBuoy, title: "Crisis resources", description: "Quick access to local hotlines and support for Türkiye, KKTC, and Sudan from the Resources page." },
+  { icon: Compass, title: "Interactive tutorials", description: "Short guided tours on every page explain features the first time you visit. Replay anytime from settings." },
+  { icon: Languages, title: "English & Türkçe", description: "Switch the whole app between English and Turkish from the navbar." },
+  { icon: Moon, title: "Light & dark themes", description: "Choose the look that feels easiest on your eyes." },
+  { icon: GraduationCap, title: "Student plan", description: "Verify your student email to unlock a discounted plan with extended messages and memory." },
 ];
 
 const HowItWorks = () => {
@@ -94,6 +107,30 @@ const HowItWorks = () => {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.05 }}
                 className="bg-gradient-card rounded-2xl p-5 border shadow-card"
+              >
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
+                  <item.icon className="h-5 w-5 text-primary" />
+                </div>
+                <h3 className="font-display font-bold text-foreground mb-1">{item.title}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">{item.description}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* What's new */}
+          <h2 className="font-display font-bold text-2xl text-foreground mb-2">What's New</h2>
+          <p className="text-muted-foreground text-sm mb-5">
+            Recent updates that make MindEase more helpful, more personal, and easier to use.
+          </p>
+          <div className="grid md:grid-cols-2 gap-4 mb-14">
+            {whatsNew.map((item, i) => (
+              <motion.div
+                key={item.title}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.04 }}
+                className="bg-card rounded-2xl p-5 border shadow-card"
               >
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-3">
                   <item.icon className="h-5 w-5 text-primary" />
