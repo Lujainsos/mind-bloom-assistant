@@ -119,6 +119,7 @@ const Chat = () => {
 
     const current = inputRef.current.trim();
     const next = current.endsWith(transcript) ? current : current ? `${current} ${transcript}` : transcript;
+    console.info("[voice] Transcript committed to editable input", { transcript, previousInput: current, nextInput: next });
     inputRef.current = next;
     setInput(next);
     setInterim("");
@@ -133,6 +134,7 @@ const Chat = () => {
 
   const handleVoiceFinal = useCallback((text: string) => {
     const transcript = text.trim();
+    console.info("[voice] Final transcript received", { transcript, autoSend: voiceSettingsRef.current.autoSend, isListening: isListening });
     if (!transcript) return;
     const recent = lastSubmittedVoiceRef.current;
     if (
@@ -163,6 +165,7 @@ const Chat = () => {
   }, [commitVoiceText]);
 
   const handleVoiceInterim = useCallback((text: string) => {
+    console.info("[voice] Interim transcript", { text, autoSend: voiceSettingsRef.current.autoSend });
     if (autoSendTimerRef.current && voiceSettingsRef.current.autoSend === "delay") {
       window.clearTimeout(autoSendTimerRef.current);
       autoSendTimerRef.current = null;
@@ -202,6 +205,7 @@ const Chat = () => {
   // so the user can press Send right after tapping Stop.
   const stopMicAndCommit = useCallback(() => {
     const next = commitPendingVoiceText();
+    console.info("[voice] Mic stopped; pending transcript committed", { next, lastInterim: lastInterimRef.current, autoSend: voiceSettingsRef.current.autoSend });
     micStop();
     if (next.trim()) lastSubmittedVoiceRef.current = { text: next.trim(), at: Date.now() };
     runVoiceBehavior(next, "voice stop auto-send");
