@@ -49,11 +49,6 @@ const Navbar = () => {
           <Link to="/how-it-works" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm">
             {t("nav.howItWorks")}
           </Link>
-          {user && (
-            <Link to="/journal" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm flex items-center gap-1">
-              <BookOpen className="h-3.5 w-3.5" /> {t("nav.journal")}
-            </Link>
-          )}
           <Link to="/resources" className="text-muted-foreground hover:text-foreground transition-colors font-medium text-sm flex items-center gap-1">
             <MapPin className="h-3.5 w-3.5" /> {t("nav.resources")}
           </Link>
