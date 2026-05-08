@@ -10,11 +10,13 @@ export const PageTour = ({
   id,
   steps,
   delayMs,
+  enabled,
 }: {
   id: string;
   steps: TourStep[];
   delayMs?: number;
+  enabled?: boolean;
 }) => {
-  const { open, finish } = usePageTour(id, { delayMs });
+  const { open, finish } = usePageTour(id, { delayMs, enabled });
   return <ChatTour steps={steps} open={open} onFinish={finish} />;
 };
