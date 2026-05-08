@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const STEPS = [
   { title: "Welcome to MindEase 💜", body: "A calm space to reflect, vent, and care for your mental wellness." },
@@ -12,21 +14,48 @@ const STEPS = [
 ];
 
 const KEY = "mindease_tour_seen_v1";
+const TOUR_KEY = "onboarding_intro";
 
 const OnboardingTour = () => {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    if (!localStorage.getItem(KEY)) {
-      const t = setTimeout(() => setOpen(true), 600);
-      return () => clearTimeout(t);
-    }
-  }, []);
+    if (localStorage.getItem(KEY)) return;
+    if (!user) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    (async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("tours_completed")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const done = (data?.tours_completed as Record<string, string> | null) ?? {};
+      if (done[TOUR_KEY]) {
+        localStorage.setItem(KEY, "1");
+        return;
+      }
+      timer = window.setTimeout(() => { if (!cancelled) setOpen(true); }, 600);
+    })();
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+  }, [user]);
 
-  const finish = () => {
+  const finish = async () => {
     localStorage.setItem(KEY, "1");
     setOpen(false);
+    if (!user) return;
+    const { data } = await supabase
+      .from("profiles")
+      .select("tours_completed")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const current = (data?.tours_completed as Record<string, string> | null) ?? {};
+    if (current[TOUR_KEY]) return;
+    const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
+    await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
   };
 
   return (
