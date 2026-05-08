@@ -40,5 +40,5 @@ export const useMonthlyUsage = () => {
   const isLimitReached = plan !== "free" && used >= limit;
   const lowOnQuota = plan !== "free" && limit > 0 && remaining / limit < 0.15;
 
-  return { used, limit, remaining, isLimitReached, lowOnQuota, loading, plan, refetch: fetchUsage };
+  return { used, limit, remaining, isLimitReached, lowOnQuota, loading, plan, refetch: fetchUsage, setUsed };
 };
