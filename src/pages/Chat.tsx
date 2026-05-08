@@ -390,6 +390,7 @@ const Chat = () => {
       return;
     }
     isSendingRef.current = true;
+    lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
     if (isListening) micStop();
     cancelPendingAutoSend();
 
@@ -739,7 +740,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          {pendingVoiceConfirm && voiceMode && (
+          {pendingVoiceConfirm && (
             <div className="px-4 pt-3">
               <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between gap-2">
                 <span className="truncate">Send this message?</span>
@@ -759,7 +760,7 @@ const Chat = () => {
                     className="h-7 px-2 text-xs gap-1"
                     onClick={() => {
                       setPendingVoiceConfirm(false);
-                      formRef.current?.requestSubmit();
+                      void submitCurrentMessage("voice confirm");
                     }}
                   >
                     <Check className="h-3 w-3" /> Send
