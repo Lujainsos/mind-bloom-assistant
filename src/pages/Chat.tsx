@@ -408,7 +408,7 @@ const Chat = () => {
       console.warn("[chat] Send blocked: empty message", { source, input, interim, lastInterim: lastInterimRef.current });
       return;
     }
-    const freeLimitReached = !isPaidProfile && isLimitReached;
+    const freeLimitReached = !isPaidPlan && !isPaidProfile && isLimitReached;
     const paidLimitReached = isPaidPlan && monthlyReached;
     if (freeLimitReached || paidLimitReached) {
       console.warn("[chat] Send blocked: usage limit reached", { source, freeLimitReached, paidLimitReached, isLimitReached, monthlyReached, isPaidProfile, isPaidPlan });
@@ -535,7 +535,7 @@ const Chat = () => {
     void submitCurrentMessage("send button click");
   };
 
-  const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
+  const isSessionExpired = (!isPaidPlan && !isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
 
   // Auto-trigger session summary modal when free user hits 25-min limit
   useEffect(() => {
