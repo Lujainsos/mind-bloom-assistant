@@ -264,7 +264,7 @@ const Chat = () => {
     if (data && data.length > 0) {
       setMessages([
         welcomeMessage,
-        ...data.map((m: any) => ({
+        ...data.map((m: { id: string; role: string; content: string; created_at: string }) => ({
           id: m.id,
           role: m.role as "user" | "assistant",
           content: m.content,
@@ -283,7 +283,7 @@ const Chat = () => {
   // Auto-send initial prompt from Home page session starters
   const initialPromptSent = useRef(false);
   useEffect(() => {
-    const prompt = (location.state as any)?.initialPrompt;
+    const prompt = (location.state as { initialPrompt?: string } | null)?.initialPrompt;
     if (prompt && !initialPromptSent.current) {
       initialPromptSent.current = true;
       inputRef.current = prompt;
