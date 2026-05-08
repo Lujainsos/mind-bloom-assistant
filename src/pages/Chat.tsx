@@ -352,7 +352,8 @@ const Chat = () => {
   const saveMessage = async (conversationId: string, role: "user" | "assistant", content: string) => {
     if (!voiceSettingsRef.current.memoryOptIn) return;
     if (conversationId.startsWith("ephemeral-")) return;
-    await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
+    const { error } = await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
+    if (error) console.error("[chat] Failed to save message", { role, conversationId, error });
   };
 
   const generateSummaryFor = useCallback((convId: string) => {
@@ -401,7 +402,7 @@ const Chat = () => {
       return;
     }
     isSendingRef.current = true;
-    if (source.includes("voice") || source.includes("auto-send")) {
+    if (source.includes("voice") || source.includes("auto-send") || isListening) {
       lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
     }
     if (isListening) micStop();
