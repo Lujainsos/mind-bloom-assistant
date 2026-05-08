@@ -346,12 +346,24 @@ const Chat = () => {
     await loadConversations();
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitTriggered({ at: Date.now(), source: "form submit" });
+  const submitCurrentMessage = useCallback(async (source: string) => {
+    setSubmitTriggered({ at: Date.now(), source });
     const pendingText = commitPendingVoiceText().trim();
-    if (!pendingText || isLimitReached || isTyping) return;
+    if (!pendingText) {
+      console.warn("[chat] Send blocked: empty message", { source, input, interim, lastInterim: lastInterimRef.current });
+      return;
+    }
+    if (isLimitReached || monthlyReached) {
+      console.warn("[chat] Send blocked: usage limit reached", { source, isLimitReached, monthlyReached });
+      return;
+    }
+    if (isSendingRef.current || isTyping) {
+      console.warn("[chat] Send blocked: response already in progress", { source, isTyping, isSending: isSendingRef.current });
+      return;
+    }
+    isSendingRef.current = true;
     if (isListening) micStop();
+    cancelPendingAutoSend();
 
     // Track recent send timestamps to detect rapid short messages
     const now = Date.now();
@@ -363,7 +375,11 @@ const Chat = () => {
     let convId = activeConversationId;
     if (!convId) {
       convId = await createNewConversation();
-      if (!convId) return;
+      if (!convId) {
+        console.error("[chat] Send failed: conversation could not be created", { source });
+        isSendingRef.current = false;
+        return;
+      }
       setActiveConversationId(convId);
       // Update title with first message snippet
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
@@ -407,7 +423,13 @@ const Chat = () => {
         },
       body: JSON.stringify({ messages: historyForAI, isPremium, moodContext, calmHint: rapidShort }),
       });
-      const data = await response.json().catch(() => null);
+      const data = await response.json().catch((error) => {
+        console.error("[chat] Failed to parse AI response", error);
+        return null;
+      });
+      if (!response.ok) {
+        console.error("[chat] AI response failed", { status: response.status, data });
+      }
       const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
       const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
       setMessages(prev => [...prev, botMsg]);
@@ -420,13 +442,24 @@ const Chat = () => {
         setMonthlyUsed(data.usage.messages_used);
       }
       refetchMonthly();
-    } catch {
+    } catch (error) {
+      console.error("[chat] Send failed", error);
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
       await saveMessage(convId, "assistant", fallback);
     } finally {
       setIsTyping(false);
+      isSendingRef.current = false;
     }
+  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isTyping, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, user, voiceMode, isPremium]);
+
+  useEffect(() => {
+    submitCurrentMessageRef.current = submitCurrentMessage;
+  }, [submitCurrentMessage]);
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitCurrentMessage("form submit");
   };
 
   const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
