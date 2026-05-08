@@ -85,9 +85,9 @@ const Chat = () => {
   const location = useLocation();
   const { user, session, signOut } = useAuth();
   const { toast } = useToast();
-  const { isPremium, isPaidPlan: isPaidProfile } = useProfile();
+  const { isPremium, isPaidPlan: isPaidProfile, loading: profileLoading } = useProfile();
   // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
-  const { remainingSeconds, isLimitReached } = useUsageTracker(!isPaidProfile);
+  const { remainingSeconds, isLimitReached } = useUsageTracker(!profileLoading && !isPaidProfile);
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
   const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly, setUsed: setMonthlyUsed } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
@@ -399,7 +399,7 @@ const Chat = () => {
       isListening,
       isTyping,
       isSending: isSendingRef.current,
-      freeLimitReached: !isPaidProfile && isLimitReached,
+      freeLimitReached: !profileLoading && !isPaidPlan && !isPaidProfile && isLimitReached,
       monthlyLimitReached: isPaidPlan && monthlyReached,
       voiceSettings: voiceSettingsRef.current,
     });
@@ -408,7 +408,7 @@ const Chat = () => {
       console.warn("[chat] Send blocked: empty message", { source, input, interim, lastInterim: lastInterimRef.current });
       return;
     }
-    const freeLimitReached = !isPaidPlan && !isPaidProfile && isLimitReached;
+    const freeLimitReached = !profileLoading && !isPaidPlan && !isPaidProfile && isLimitReached;
     const paidLimitReached = isPaidPlan && monthlyReached;
     if (freeLimitReached || paidLimitReached) {
       console.warn("[chat] Send blocked: usage limit reached", { source, freeLimitReached, paidLimitReached, isLimitReached, monthlyReached, isPaidProfile, isPaidPlan });
@@ -518,7 +518,7 @@ const Chat = () => {
       setIsTyping(false);
       isSendingRef.current = false;
     }
-  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isPaidPlan, isPaidProfile, isTyping, loadConversations, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, toast, user, voiceMode, isPremium]);
+  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isPaidPlan, isPaidProfile, isTyping, loadConversations, messages, micStop, monthlyReached, profileLoading, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, toast, user, voiceMode, isPremium]);
 
   useEffect(() => {
     submitCurrentMessageRef.current = submitCurrentMessage;
@@ -535,7 +535,7 @@ const Chat = () => {
     void submitCurrentMessage("send button click");
   };
 
-  const isSessionExpired = (!isPaidPlan && !isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
+  const isSessionExpired = (!profileLoading && !isPaidPlan && !isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
 
   // Auto-trigger session summary modal when free user hits 25-min limit
   useEffect(() => {
