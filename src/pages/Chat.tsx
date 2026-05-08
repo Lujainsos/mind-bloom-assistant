@@ -495,7 +495,7 @@ const Chat = () => {
       setIsTyping(false);
       isSendingRef.current = false;
     }
-  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isTyping, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, user, voiceMode, isPremium]);
+  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isTyping, loadConversations, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, user, voiceMode, isPremium]);
 
   useEffect(() => {
     submitCurrentMessageRef.current = submitCurrentMessage;
