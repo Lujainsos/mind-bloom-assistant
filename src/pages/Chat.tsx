@@ -632,7 +632,7 @@ const Chat = () => {
                 type="button"
                 size="sm"
                 variant={voiceMode ? "default" : "ghost"}
-                onClick={() => setVoiceMode(v => !v)}
+                onClick={toggleVoiceMode}
                 title="Talk instead of typing"
                 className="gap-1.5"
                 data-tour="voice-mode"
