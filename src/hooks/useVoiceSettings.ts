@@ -45,6 +45,12 @@ function load(): VoiceSettings {
   }
 }
 
+// Module-level pub/sub so updates from one component (e.g., ChatSettings)
+// are picked up by other hook instances in the SAME tab. The native
+// "storage" event only fires across tabs, so we need our own channel.
+const listeners = new Set<(s: VoiceSettings) => void>();
+const EVENT = "mindease:voice-settings-changed";
+
 export function useVoiceSettings() {
   const [settings, setSettings] = useState<VoiceSettings>(() => load());
 
@@ -52,14 +58,24 @@ export function useVoiceSettings() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY) setSettings(load());
     };
+    const onLocal = () => setSettings(load());
+    listeners.add(setSettings);
+    window.addEventListener(EVENT, onLocal);
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(setSettings);
+      window.removeEventListener(EVENT, onLocal);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const update = useCallback((patch: Partial<VoiceSettings>) => {
     setSettings(prev => {
       const next = { ...prev, ...patch };
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* noop */ }
+      // Notify other hook instances in this tab.
+      listeners.forEach(fn => { if (fn !== setSettings) fn(next); });
+      try { window.dispatchEvent(new Event(EVENT)); } catch { /* noop */ }
       return next;
     });
   }, []);
