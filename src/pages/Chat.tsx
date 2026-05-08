@@ -70,6 +70,8 @@ const Chat = () => {
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryConvId, setSummaryConvId] = useState<string | null>(null);
   const [summaryReason, setSummaryReason] = useState<"ended" | "limit_reached">("ended");
+  const [voiceDebugOpen, setVoiceDebugOpen] = useState(false);
+  const [submitTriggered, setSubmitTriggered] = useState<{ at: number; source: string } | null>(null);
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
@@ -138,6 +140,7 @@ const Chat = () => {
         // delay
         if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
         autoSendTimerRef.current = window.setTimeout(() => {
+          setSubmitTriggered({ at: Date.now(), source: "auto-send (delay)" });
           formRef.current?.requestSubmit();
         }, voiceSettingsRef.current.delayMs);
       }
@@ -335,6 +338,7 @@ const Chat = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitTriggered({ at: Date.now(), source: "form submit" });
     const pendingText = commitPendingVoiceText().trim();
     if (!pendingText || isLimitReached || isTyping) return;
     if (isListening) micStop();
