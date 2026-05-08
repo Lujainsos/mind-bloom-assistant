@@ -693,6 +693,35 @@ const Chat = () => {
               </div>
             </div>
           )}
+          {voiceDebugOpen && (
+            <div className="px-4 pt-3">
+              <div className="text-[11px] font-mono bg-muted/60 border border-border rounded-lg p-3 space-y-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-semibold text-foreground">Voice debug</span>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-foreground"
+                    onClick={() => setVoiceDebugOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div><span className="text-muted-foreground">isListening:</span> <span className={isListening ? "text-primary font-semibold" : ""}>{String(isListening)}</span></div>
+                <div><span className="text-muted-foreground">voiceMode:</span> {String(voiceMode)}</div>
+                <div><span className="text-muted-foreground">autoSend:</span> {voiceSettings.autoSend} {voiceSettings.autoSend === "delay" ? `(${voiceSettings.delayMs}ms)` : ""}</div>
+                <div><span className="text-muted-foreground">lang:</span> {voiceSettings.lang}</div>
+                <div className="break-words"><span className="text-muted-foreground">interim:</span> {interim || <em className="opacity-60">(empty)</em>}</div>
+                <div className="break-words"><span className="text-muted-foreground">committed (input):</span> {input || <em className="opacity-60">(empty)</em>}</div>
+                <div className="break-words"><span className="text-muted-foreground">lastInterimRef:</span> {lastInterimRef.current || <em className="opacity-60">(empty)</em>}</div>
+                <div>
+                  <span className="text-muted-foreground">submitTriggered:</span>{" "}
+                  {submitTriggered
+                    ? <span className="text-primary">{submitTriggered.source} @ {new Date(submitTriggered.at).toLocaleTimeString()}</span>
+                    : <em className="opacity-60">never</em>}
+                </div>
+              </div>
+            </div>
+          )}
           <form ref={formRef} onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
