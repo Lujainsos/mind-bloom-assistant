@@ -73,6 +73,8 @@ const Chat = () => {
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,36 +108,48 @@ const Chat = () => {
   // before a "final" result is emitted (common in Chrome when user taps stop).
   const lastInterimRef = useRef("");
 
-  const handleVoiceFinal = useCallback((text: string) => {
+  const commitVoiceText = useCallback((text: string) => {
+    const transcript = text.trim();
+    if (!transcript) return inputRef.current;
+
+    const current = inputRef.current.trim();
+    const next = current.endsWith(transcript) ? current : current ? `${current} ${transcript}` : transcript;
+    inputRef.current = next;
+    setInput(next);
     setInterim("");
     lastInterimRef.current = "";
-    setInput(prev => {
-      const next = prev ? prev + " " + text : text;
-      if (voiceModeRef.current) {
-        const mode = voiceSettingsRef.current.autoSend;
-        if (mode === "off") {
-          // user must press send manually
-        } else if (mode === "confirm") {
-          setPendingVoiceConfirm(true);
-        } else {
-          // delay
-          if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
-          autoSendTimerRef.current = window.setTimeout(() => {
-            const form = document.querySelector("form");
-            form?.requestSubmit();
-          }, voiceSettingsRef.current.delayMs);
-        }
-      }
-      return next;
-    });
+    return next;
   }, []);
+
+  const commitPendingVoiceText = useCallback(() => {
+    const pending = lastInterimRef.current.trim();
+    return pending ? commitVoiceText(pending) : inputRef.current;
+  }, [commitVoiceText]);
+
+  const handleVoiceFinal = useCallback((text: string) => {
+    const next = commitVoiceText(text);
+    if (next.trim() && voiceModeRef.current) {
+      const mode = voiceSettingsRef.current.autoSend;
+      if (mode === "off") {
+        // user must press send manually
+      } else if (mode === "confirm") {
+        setPendingVoiceConfirm(true);
+      } else {
+        // delay
+        if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
+        autoSendTimerRef.current = window.setTimeout(() => {
+          formRef.current?.requestSubmit();
+        }, voiceSettingsRef.current.delayMs);
+      }
+    }
+  }, [commitVoiceText]);
 
   const handleVoiceInterim = useCallback((text: string) => {
     setInterim(text);
     lastInterimRef.current = text;
   }, []);
 
-  const { isListening, isSupported: micSupported, start: micStart, stop: micStop, toggle: toggleMic } =
+  const { isListening, isSupported: micSupported, start: micStart, stop: micStop } =
     useSpeechRecognition({
       onFinal: handleVoiceFinal,
       onInterim: handleVoiceInterim,
@@ -146,12 +160,9 @@ const Chat = () => {
   // Stops the mic and commits any uncommitted interim transcript into the input,
   // so the user can press Send right after tapping Stop.
   const stopMicAndCommit = useCallback(() => {
-    const pending = lastInterimRef.current.trim();
-    if (pending) {
-      handleVoiceFinal(pending);
-    }
+    commitPendingVoiceText();
     micStop();
-  }, [handleVoiceFinal, micStop]);
+  }, [commitPendingVoiceText, micStop]);
 
   const toggleMicSafe = useCallback(() => {
     if (isListening) stopMicAndCommit();
@@ -222,13 +233,13 @@ const Chat = () => {
     const prompt = (location.state as any)?.initialPrompt;
     if (prompt && !initialPromptSent.current) {
       initialPromptSent.current = true;
+      inputRef.current = prompt;
       setInput(prompt);
       // Clear location state so refresh doesn't re-send
       window.history.replaceState({}, document.title);
       // Trigger send after a tick so input is set
       setTimeout(() => {
-        const form = document.querySelector("form");
-        form?.requestSubmit();
+        formRef.current?.requestSubmit();
       }, 100);
     }
   }, [location.state]);
@@ -324,14 +335,16 @@ const Chat = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLimitReached || isTyping) return;
+    const pendingText = commitPendingVoiceText().trim();
+    if (!pendingText || isLimitReached || isTyping) return;
+    if (isListening) micStop();
 
     // Track recent send timestamps to detect rapid short messages
     const now = Date.now();
     lastSendsRef.current = [...lastSendsRef.current, now].filter(t => now - t < 60_000);
     const rapidShort =
       voiceMode ||
-      (lastSendsRef.current.length >= 3 && input.trim().length < 40);
+      (lastSendsRef.current.length >= 3 && pendingText.length < 40);
 
     let convId = activeConversationId;
     if (!convId) {
@@ -340,15 +353,16 @@ const Chat = () => {
       setActiveConversationId(convId);
       // Update title with first message snippet
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
-        const title = input.trim().slice(0, 50) || "New Session";
+        const title = pendingText.slice(0, 50) || "New Session";
         await supabase.from("conversations").update({ title }).eq("id", convId);
         loadConversations();
       }
     }
 
-    const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim(), timestamp: new Date() };
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: pendingText, timestamp: new Date() };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
+    inputRef.current = "";
     setInput("");
     setIsTyping(true);
 
@@ -656,8 +670,7 @@ const Chat = () => {
                     className="h-7 px-2 text-xs gap-1"
                     onClick={() => {
                       setPendingVoiceConfirm(false);
-                      const form = document.querySelector("form");
-                      form?.requestSubmit();
+                      formRef.current?.requestSubmit();
                     }}
                   >
                     <Check className="h-3 w-3" /> Send
@@ -666,7 +679,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
+          <form ref={formRef} onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
                 type="button"
@@ -684,7 +697,11 @@ const Chat = () => {
             <div className="flex-1 relative">
               <Input
                 value={input}
-                onChange={e => { setInput(e.target.value); cancelPendingAutoSend(); }}
+                onChange={e => {
+                  inputRef.current = e.target.value;
+                  setInput(e.target.value);
+                  cancelPendingAutoSend();
+                }}
                 placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
                 className="w-full"
                 disabled={isTyping}
@@ -695,7 +712,7 @@ const Chat = () => {
                 </p>
               )}
             </div>
-            <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
+            <Button type="submit" size="icon" disabled={!(input.trim() || lastInterimRef.current.trim()) || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
           </>
         )}
