@@ -77,6 +77,7 @@ const Chat = () => {
   const autoSendTimerRef = useRef<number | null>(null);
   const submitCurrentMessageRef = useRef<(source: string) => void>(() => {});
   const isSendingRef = useRef(false);
+  const lastSubmittedVoiceRef = useRef<{ text: string; at: number } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -131,6 +132,17 @@ const Chat = () => {
   }, [commitVoiceText]);
 
   const handleVoiceFinal = useCallback((text: string) => {
+    const transcript = text.trim();
+    const recent = lastSubmittedVoiceRef.current;
+    if (
+      recent &&
+      Date.now() - recent.at < 3000 &&
+      recent.text.toLowerCase().replace(/\s+/g, " ") === transcript.toLowerCase().replace(/\s+/g, " ")
+    ) {
+      setInterim("");
+      lastInterimRef.current = "";
+      return;
+    }
     const next = commitVoiceText(text);
     if (next.trim()) {
       const mode = voiceSettingsRef.current.autoSend;
@@ -252,7 +264,7 @@ const Chat = () => {
       window.history.replaceState({}, document.title);
       // Trigger send after a tick so input is set
       setTimeout(() => {
-        formRef.current?.requestSubmit();
+        submitCurrentMessageRef.current("home prompt");
       }, 100);
     }
   }, [location.state]);
