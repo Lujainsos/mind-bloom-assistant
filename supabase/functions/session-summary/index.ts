@@ -31,7 +31,11 @@ serve(async (req) => {
     // Verify ownership
     const { data: conv } = await supabase.from("conversations")
       .select("id, user_id, title").eq("id", conversationId).maybeSingle();
-    if (!conv || conv.user_id !== user.id) throw new Error("Not found");
+    if (!conv || conv.user_id !== user.id) {
+      return new Response(JSON.stringify({ skipped: true, reason: "not_found" }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Skip if summary exists
     const { data: existing } = await supabase.from("session_summaries")
