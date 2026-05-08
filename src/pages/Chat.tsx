@@ -170,6 +170,21 @@ const Chat = () => {
     lastInterimRef.current = text;
   }, []);
 
+  const runVoiceBehavior = useCallback((messageText: string, source: string) => {
+    if (!messageText.trim()) return;
+    const mode = voiceSettingsRef.current.autoSend;
+    if (mode === "off") return;
+    if (mode === "confirm") {
+      setPendingVoiceConfirm(true);
+      return;
+    }
+    if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
+    autoSendTimerRef.current = window.setTimeout(() => {
+      setSubmitTriggered({ at: Date.now(), source });
+      submitCurrentMessageRef.current(source);
+    }, voiceSettingsRef.current.delayMs);
+  }, []);
+
   const { isListening, isSupported: micSupported, start: micStart, stop: micStop } =
     useSpeechRecognition({
       onFinal: handleVoiceFinal,
@@ -185,9 +200,10 @@ const Chat = () => {
   // Stops the mic and commits any uncommitted interim transcript into the input,
   // so the user can press Send right after tapping Stop.
   const stopMicAndCommit = useCallback(() => {
-    commitPendingVoiceText();
+    const next = commitPendingVoiceText();
     micStop();
-  }, [commitPendingVoiceText, micStop]);
+    runVoiceBehavior(next, "voice stop auto-send");
+  }, [commitPendingVoiceText, micStop, runVoiceBehavior]);
 
   const toggleMicSafe = useCallback(() => {
     if (isListening) stopMicAndCommit();
