@@ -130,11 +130,11 @@ const Chat = () => {
   const commitPendingVoiceText = useCallback(() => {
     const pending = lastInterimRef.current.trim();
     return pending ? commitVoiceText(pending) : inputRef.current;
-  }, [commitVoiceText, isListening]);
+  }, [commitVoiceText]);
 
   const handleVoiceFinal = useCallback((text: string) => {
     const transcript = text.trim();
-    console.info("[voice] Final transcript received", { transcript, autoSend: voiceSettingsRef.current.autoSend, isListening: isListening });
+    console.info("[voice] Final transcript received", { transcript, autoSend: voiceSettingsRef.current.autoSend });
     if (!transcript) return;
     const recent = lastSubmittedVoiceRef.current;
     if (
