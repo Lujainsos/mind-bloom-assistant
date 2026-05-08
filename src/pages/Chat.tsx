@@ -112,7 +112,8 @@ const Chat = () => {
     const transcript = text.trim();
     if (!transcript) return inputRef.current;
 
-    const next = inputRef.current.trim() ? `${inputRef.current.trim()} ${transcript}` : transcript;
+    const current = inputRef.current.trim();
+    const next = current.endsWith(transcript) ? current : current ? `${current} ${transcript}` : transcript;
     inputRef.current = next;
     setInput(next);
     setInterim("");
