@@ -130,7 +130,7 @@ const Chat = () => {
   const commitPendingVoiceText = useCallback(() => {
     const pending = lastInterimRef.current.trim();
     return pending ? commitVoiceText(pending) : inputRef.current;
-  }, [commitVoiceText]);
+  }, [commitVoiceText, isListening]);
 
   const handleVoiceFinal = useCallback((text: string) => {
     const transcript = text.trim();
