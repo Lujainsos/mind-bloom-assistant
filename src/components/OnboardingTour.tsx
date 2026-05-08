@@ -62,19 +62,26 @@ const OnboardingTour = () => {
     };
   }, [user]);
 
-  const finish = async () => {
+  const finish = () => {
     localStorage.setItem(KEY, "1");
     setOpen(false);
     if (!user) return;
-    const { data } = await supabase
-      .from("profiles")
-      .select("tours_completed")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    const current = (data?.tours_completed as Record<string, string> | null) ?? {};
-    if (current[TOUR_KEY]) return;
-    const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
-    await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
+    // Fire-and-forget: never block UI on network.
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("profiles")
+          .select("tours_completed")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const current = (data?.tours_completed as Record<string, string> | null) ?? {};
+        if (current[TOUR_KEY]) return;
+        const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
+        await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
+      } catch (e) {
+        console.error("[OnboardingTour] persist failed", e);
+      }
+    })();
   };
 
   return (
