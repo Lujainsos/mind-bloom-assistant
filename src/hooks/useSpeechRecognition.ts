@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 
 type SpeechRecognitionEvent = Event & {
   results: SpeechRecognitionResultList;
@@ -8,21 +8,43 @@ type SpeechRecognitionEvent = Event & {
 type Options = {
   onFinal?: (text: string) => void;
   onInterim?: (text: string) => void;
+  onError?: (error: string, event?: Event) => void;
   continuous?: boolean;
   lang?: string;
+};
+
+type BrowserSpeechRecognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: Event & { error?: string }) => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type SpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
 };
 
 export function useSpeechRecognition(
   onResultOrOptions: ((text: string) => void) | Options,
   maybeOptions?: Options,
 ) {
-  const opts: Options =
-    typeof onResultOrOptions === "function"
+  const opts: Options = useMemo(
+    () => typeof onResultOrOptions === "function"
       ? { onFinal: onResultOrOptions, ...(maybeOptions || {}) }
-      : onResultOrOptions;
+      : onResultOrOptions,
+    [maybeOptions, onResultOrOptions],
+  );
 
   const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
 
   const isSupported =
     typeof window !== "undefined" &&
@@ -31,8 +53,9 @@ export function useSpeechRecognition(
   const start = useCallback(() => {
     if (!isSupported || isListening) return;
 
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const speechWindow = window as SpeechRecognitionWindow;
+    const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
 
     const recognition = new SpeechRecognition();
     recognition.lang = opts.lang || "en-US";
@@ -54,11 +77,19 @@ export function useSpeechRecognition(
     };
 
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = (event: Event & { error?: string }) => {
+      setIsListening(false);
+      opts.onError?.(event.error || "speech-recognition-error", event);
+    };
 
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    try {
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch (error) {
+      setIsListening(false);
+      opts.onError?.(error instanceof Error ? error.message : "speech-recognition-start-failed");
+    }
   }, [isSupported, isListening, opts]);
 
   const stop = useCallback(() => {

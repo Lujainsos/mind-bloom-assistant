@@ -75,6 +75,9 @@ const Chat = () => {
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
+  const submitCurrentMessageRef = useRef<(source: string) => void>(() => {});
+  const isSendingRef = useRef(false);
+  const lastSubmittedVoiceRef = useRef<{ text: string; at: number } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -129,8 +132,20 @@ const Chat = () => {
   }, [commitVoiceText]);
 
   const handleVoiceFinal = useCallback((text: string) => {
+    const transcript = text.trim();
+    if (!transcript) return;
+    const recent = lastSubmittedVoiceRef.current;
+    if (
+      recent &&
+      Date.now() - recent.at < 3000 &&
+      recent.text.toLowerCase().replace(/\s+/g, " ") === transcript.toLowerCase().replace(/\s+/g, " ")
+    ) {
+      setInterim("");
+      lastInterimRef.current = "";
+      return;
+    }
     const next = commitVoiceText(text);
-    if (next.trim() && voiceModeRef.current) {
+    if (next.trim()) {
       const mode = voiceSettingsRef.current.autoSend;
       if (mode === "off") {
         // user must press send manually
@@ -141,21 +156,44 @@ const Chat = () => {
         if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
         autoSendTimerRef.current = window.setTimeout(() => {
           setSubmitTriggered({ at: Date.now(), source: "auto-send (delay)" });
-          formRef.current?.requestSubmit();
+          submitCurrentMessageRef.current("auto-send (delay)");
         }, voiceSettingsRef.current.delayMs);
       }
     }
   }, [commitVoiceText]);
 
   const handleVoiceInterim = useCallback((text: string) => {
+    if (autoSendTimerRef.current && voiceSettingsRef.current.autoSend === "delay") {
+      window.clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
     setInterim(text);
     lastInterimRef.current = text;
+  }, []);
+
+  const runVoiceBehavior = useCallback((messageText: string, source: string) => {
+    if (!messageText.trim()) return;
+    const mode = voiceSettingsRef.current.autoSend;
+    if (mode === "off") return;
+    if (mode === "confirm") {
+      setPendingVoiceConfirm(true);
+      return;
+    }
+    if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
+    autoSendTimerRef.current = window.setTimeout(() => {
+      setSubmitTriggered({ at: Date.now(), source });
+      submitCurrentMessageRef.current(source);
+    }, voiceSettingsRef.current.delayMs);
   }, []);
 
   const { isListening, isSupported: micSupported, start: micStart, stop: micStop } =
     useSpeechRecognition({
       onFinal: handleVoiceFinal,
       onInterim: handleVoiceInterim,
+      onError: (error, event) => {
+        console.error("[voice] Speech recognition failed", { error, event });
+        toast({ title: "Voice input stopped", description: "Please try the microphone again or type your message.", variant: "destructive" });
+      },
       continuous: true,
       lang: voiceSettings.lang,
     });
@@ -163,14 +201,26 @@ const Chat = () => {
   // Stops the mic and commits any uncommitted interim transcript into the input,
   // so the user can press Send right after tapping Stop.
   const stopMicAndCommit = useCallback(() => {
-    commitPendingVoiceText();
+    const next = commitPendingVoiceText();
     micStop();
-  }, [commitPendingVoiceText, micStop]);
+    if (next.trim()) lastSubmittedVoiceRef.current = { text: next.trim(), at: Date.now() };
+    runVoiceBehavior(next, "voice stop auto-send");
+  }, [commitPendingVoiceText, micStop, runVoiceBehavior]);
 
   const toggleMicSafe = useCallback(() => {
     if (isListening) stopMicAndCommit();
     else micStart();
   }, [isListening, stopMicAndCommit, micStart]);
+
+  const toggleVoiceMode = useCallback(() => {
+    if (voiceMode) {
+      setVoiceMode(false);
+      if (isListening) stopMicAndCommit();
+      return;
+    }
+    setVoiceMode(true);
+    if (!isListening) micStart();
+  }, [voiceMode, isListening, stopMicAndCommit, micStart]);
 
   // Cancel any pending auto-send when user types or stops voice mode
   const cancelPendingAutoSend = useCallback(() => {
@@ -185,10 +235,10 @@ const Chat = () => {
     if (!voiceMode) cancelPendingAutoSend();
   }, [voiceMode, cancelPendingAutoSend]);
 
-  // When entering voice mode, auto-start the mic; stop when leaving
+  // Stop the mic when leaving voice mode. Starting happens in the click handler
+  // so browser speech APIs still see a direct user gesture.
   useEffect(() => {
     if (!micSupported) return;
-    if (voiceMode && !isListening) micStart();
     if (!voiceMode && isListening) stopMicAndCommit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceMode]);
@@ -214,7 +264,7 @@ const Chat = () => {
     if (data && data.length > 0) {
       setMessages([
         welcomeMessage,
-        ...data.map((m: any) => ({
+        ...data.map((m: { id: string; role: string; content: string; created_at: string }) => ({
           id: m.id,
           role: m.role as "user" | "assistant",
           content: m.content,
@@ -233,7 +283,7 @@ const Chat = () => {
   // Auto-send initial prompt from Home page session starters
   const initialPromptSent = useRef(false);
   useEffect(() => {
-    const prompt = (location.state as any)?.initialPrompt;
+    const prompt = (location.state as { initialPrompt?: string } | null)?.initialPrompt;
     if (prompt && !initialPromptSent.current) {
       initialPromptSent.current = true;
       inputRef.current = prompt;
@@ -242,7 +292,7 @@ const Chat = () => {
       window.history.replaceState({}, document.title);
       // Trigger send after a tick so input is set
       setTimeout(() => {
-        formRef.current?.requestSubmit();
+        submitCurrentMessageRef.current("home prompt");
       }, 100);
     }
   }, [location.state]);
@@ -303,7 +353,8 @@ const Chat = () => {
   const saveMessage = async (conversationId: string, role: "user" | "assistant", content: string) => {
     if (!voiceSettingsRef.current.memoryOptIn) return;
     if (conversationId.startsWith("ephemeral-")) return;
-    await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
+    const { error } = await supabase.from("messages").insert({ conversation_id: conversationId, role, content });
+    if (error) console.error("[chat] Failed to save message", { role, conversationId, error });
   };
 
   const generateSummaryFor = useCallback((convId: string) => {
@@ -336,12 +387,27 @@ const Chat = () => {
     await loadConversations();
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitTriggered({ at: Date.now(), source: "form submit" });
+  const submitCurrentMessage = useCallback(async (source: string) => {
+    setSubmitTriggered({ at: Date.now(), source });
     const pendingText = commitPendingVoiceText().trim();
-    if (!pendingText || isLimitReached || isTyping) return;
+    if (!pendingText) {
+      console.warn("[chat] Send blocked: empty message", { source, input, interim, lastInterim: lastInterimRef.current });
+      return;
+    }
+    if (isLimitReached || monthlyReached) {
+      console.warn("[chat] Send blocked: usage limit reached", { source, isLimitReached, monthlyReached });
+      return;
+    }
+    if (isSendingRef.current || isTyping) {
+      console.warn("[chat] Send blocked: response already in progress", { source, isTyping, isSending: isSendingRef.current });
+      return;
+    }
+    isSendingRef.current = true;
+    if (source.includes("voice") || source.includes("auto-send") || isListening) {
+      lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
+    }
     if (isListening) micStop();
+    cancelPendingAutoSend();
 
     // Track recent send timestamps to detect rapid short messages
     const now = Date.now();
@@ -353,7 +419,11 @@ const Chat = () => {
     let convId = activeConversationId;
     if (!convId) {
       convId = await createNewConversation();
-      if (!convId) return;
+      if (!convId) {
+        console.error("[chat] Send failed: conversation could not be created", { source });
+        isSendingRef.current = false;
+        return;
+      }
       setActiveConversationId(convId);
       // Update title with first message snippet
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
@@ -397,7 +467,13 @@ const Chat = () => {
         },
       body: JSON.stringify({ messages: historyForAI, isPremium, moodContext, calmHint: rapidShort }),
       });
-      const data = await response.json().catch(() => null);
+      const data = await response.json().catch((error) => {
+        console.error("[chat] Failed to parse AI response", error);
+        return null;
+      });
+      if (!response.ok) {
+        console.error("[chat] AI response failed", { status: response.status, data });
+      }
       const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
       const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
       setMessages(prev => [...prev, botMsg]);
@@ -410,13 +486,24 @@ const Chat = () => {
         setMonthlyUsed(data.usage.messages_used);
       }
       refetchMonthly();
-    } catch {
+    } catch (error) {
+      console.error("[chat] Send failed", error);
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
       await saveMessage(convId, "assistant", fallback);
     } finally {
       setIsTyping(false);
+      isSendingRef.current = false;
     }
+  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isTyping, loadConversations, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, user, voiceMode, isPremium]);
+
+  useEffect(() => {
+    submitCurrentMessageRef.current = submitCurrentMessage;
+  }, [submitCurrentMessage]);
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitCurrentMessage("form submit");
   };
 
   const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
@@ -550,7 +637,7 @@ const Chat = () => {
                 type="button"
                 size="sm"
                 variant={voiceMode ? "default" : "ghost"}
-                onClick={() => setVoiceMode(v => !v)}
+                onClick={toggleVoiceMode}
                 title="Talk instead of typing"
                 className="gap-1.5"
                 data-tour="voice-mode"
@@ -668,7 +755,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          {pendingVoiceConfirm && voiceMode && (
+          {pendingVoiceConfirm && (
             <div className="px-4 pt-3">
               <div className="text-xs bg-primary/10 text-primary rounded-lg px-3 py-2 flex items-center justify-between gap-2">
                 <span className="truncate">Send this message?</span>
@@ -688,7 +775,7 @@ const Chat = () => {
                     className="h-7 px-2 text-xs gap-1"
                     onClick={() => {
                       setPendingVoiceConfirm(false);
-                      formRef.current?.requestSubmit();
+                      void submitCurrentMessage("voice confirm");
                     }}
                   >
                     <Check className="h-3 w-3" /> Send
