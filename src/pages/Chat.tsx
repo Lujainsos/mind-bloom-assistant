@@ -75,6 +75,8 @@ const Chat = () => {
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
+  const submitCurrentMessageRef = useRef<(source: string) => void>(() => {});
+  const isSendingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -130,7 +132,7 @@ const Chat = () => {
 
   const handleVoiceFinal = useCallback((text: string) => {
     const next = commitVoiceText(text);
-    if (next.trim() && voiceModeRef.current) {
+    if (next.trim()) {
       const mode = voiceSettingsRef.current.autoSend;
       if (mode === "off") {
         // user must press send manually
@@ -141,13 +143,17 @@ const Chat = () => {
         if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
         autoSendTimerRef.current = window.setTimeout(() => {
           setSubmitTriggered({ at: Date.now(), source: "auto-send (delay)" });
-          formRef.current?.requestSubmit();
+          submitCurrentMessageRef.current("auto-send (delay)");
         }, voiceSettingsRef.current.delayMs);
       }
     }
   }, [commitVoiceText]);
 
   const handleVoiceInterim = useCallback((text: string) => {
+    if (autoSendTimerRef.current && voiceSettingsRef.current.autoSend === "delay") {
+      window.clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
     setInterim(text);
     lastInterimRef.current = text;
   }, []);
@@ -156,6 +162,10 @@ const Chat = () => {
     useSpeechRecognition({
       onFinal: handleVoiceFinal,
       onInterim: handleVoiceInterim,
+      onError: (error, event) => {
+        console.error("[voice] Speech recognition failed", { error, event });
+        toast({ title: "Voice input stopped", description: "Please try the microphone again or type your message.", variant: "destructive" });
+      },
       continuous: true,
       lang: voiceSettings.lang,
     });
