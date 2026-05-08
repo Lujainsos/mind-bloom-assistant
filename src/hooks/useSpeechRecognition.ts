@@ -8,6 +8,7 @@ type SpeechRecognitionEvent = Event & {
 type Options = {
   onFinal?: (text: string) => void;
   onInterim?: (text: string) => void;
+  onError?: (error: string, event?: Event) => void;
   continuous?: boolean;
   lang?: string;
 };
@@ -54,11 +55,19 @@ export function useSpeechRecognition(
     };
 
     recognition.onend = () => setIsListening(false);
-    recognition.onerror = () => setIsListening(false);
+    recognition.onerror = (event: Event & { error?: string }) => {
+      setIsListening(false);
+      opts.onError?.(event.error || "speech-recognition-error", event);
+    };
 
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    try {
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch (error) {
+      setIsListening(false);
+      opts.onError?.(error instanceof Error ? error.message : "speech-recognition-start-failed");
+    }
   }, [isSupported, isListening, opts]);
 
   const stop = useCallback(() => {
