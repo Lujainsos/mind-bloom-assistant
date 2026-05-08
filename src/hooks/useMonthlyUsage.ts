@@ -19,14 +19,16 @@ export const useMonthlyUsage = () => {
       setLoading(false);
       return;
     }
-    const periodStart = new Date();
-    periodStart.setDate(1);
-    periodStart.setHours(0, 0, 0, 0);
+    // Use UTC to match the server-side period_start (date_trunc('month', now()) in UTC)
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+    const periodStart = `${y}-${m}-01`;
     const { data } = await (supabase as any)
       .from("monthly_usage")
       .select("messages_used")
       .eq("user_id", user.id)
-      .eq("period_start", periodStart.toISOString().slice(0, 10))
+      .eq("period_start", periodStart)
       .maybeSingle();
     setUsed(data?.messages_used ?? 0);
     setLoading(false);
