@@ -40,11 +40,5 @@ export const useMonthlyUsage = () => {
   const isLimitReached = plan !== "free" && used >= limit;
   const lowOnQuota = plan !== "free" && limit > 0 && remaining / limit < 0.15;
 
-  // Allow callers (e.g., Chat) to optimistically push the latest server value
-  // returned by the edge function so the UI updates instantly without a roundtrip.
-  const applyUsage = useCallback((next: number) => {
-    if (typeof next === "number" && next >= 0) setUsed(next);
-  }, []);
-
-  return { used, limit, remaining, isLimitReached, lowOnQuota, loading, plan, refetch: fetchUsage, applyUsage };
+  return { used, limit, remaining, isLimitReached, lowOnQuota, loading, plan, refetch: fetchUsage };
 };

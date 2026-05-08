@@ -86,7 +86,7 @@ const Chat = () => {
   // Server-side, non-resetting time tracking (only counts when not premium and chat mounted)
   const { remainingSeconds, isLimitReached } = useUsageTracker(!isPaidProfile);
   const timeLeft = remainingSeconds ?? FREE_LIMIT_SECONDS;
-  const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly, applyUsage: applyMonthlyUsage } = useMonthlyUsage();
+  const { used: monthlyUsed, limit: monthlyLimit, isLimitReached: monthlyReached, lowOnQuota, plan: currentPlan, refetch: refetchMonthly } = useMonthlyUsage();
   const isPaidPlan = currentPlan === "student" || currentPlan === "premium" || currentPlan === "pro";
   const { settings: voiceSettings } = useVoiceSettings();
 
@@ -405,11 +405,7 @@ const Chat = () => {
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
         await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
       }
-      // Always sync usage counter — instantly via the value returned by the edge
-      // function, then refetch to reconcile with the server source of truth.
-      const serverUsage = data?.usage?.messages_used;
-      if (typeof serverUsage === "number") applyMonthlyUsage(serverUsage);
-      refetchMonthly();
+      if (isPaidPlan) refetchMonthly();
     } catch {
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: "assistant", content: fallback, timestamp: new Date() }]);
