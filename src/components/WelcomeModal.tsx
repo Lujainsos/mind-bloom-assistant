@@ -35,19 +35,25 @@ const WelcomeModal = () => {
     return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
   }, [user]);
 
-  const handleClose = async () => {
+  const handleClose = () => {
     if (user) localStorage.setItem(STORAGE_PREFIX + user.id, "1");
     setOpen(false);
     if (!user) return;
-    const { data } = await supabase
-      .from("profiles")
-      .select("tours_completed")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    const current = (data?.tours_completed as Record<string, string> | null) ?? {};
-    if (current[TOUR_KEY]) return;
-    const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
-    await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("profiles")
+          .select("tours_completed")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const current = (data?.tours_completed as Record<string, string> | null) ?? {};
+        if (current[TOUR_KEY]) return;
+        const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
+        await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
+      } catch (e) {
+        console.error("[WelcomeModal] persist failed", e);
+      }
+    })();
   };
 
   return (
