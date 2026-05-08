@@ -15,6 +15,7 @@ const STEPS = [
 
 const KEY = "mindease_tour_seen_v1";
 const TOUR_KEY = "onboarding_intro";
+const WELCOME_PREFIX = "mindease.welcome.seen.";
 
 const OnboardingTour = () => {
   const { user } = useAuth();
@@ -26,6 +27,7 @@ const OnboardingTour = () => {
     if (!user) return;
     let cancelled = false;
     let timer: number | undefined;
+    let poll: number | undefined;
     (async () => {
       const { data } = await supabase
         .from("profiles")
@@ -38,9 +40,26 @@ const OnboardingTour = () => {
         localStorage.setItem(KEY, "1");
         return;
       }
-      timer = window.setTimeout(() => { if (!cancelled) setOpen(true); }, 600);
+      // Wait until WelcomeModal has been dismissed before opening,
+      // otherwise our full-screen backdrop blocks its buttons.
+      const tryOpen = () => {
+        if (cancelled) return;
+        const welcomeSeen = !!localStorage.getItem(WELCOME_PREFIX + user.id);
+        if (welcomeSeen) {
+          timer = window.setTimeout(() => { if (!cancelled) setOpen(true); }, 400);
+          return true;
+        }
+        return false;
+      };
+      if (!tryOpen()) {
+        poll = window.setInterval(() => { if (tryOpen()) window.clearInterval(poll); }, 400);
+      }
     })();
-    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      if (poll) window.clearInterval(poll);
+    };
   }, [user]);
 
   const finish = async () => {
