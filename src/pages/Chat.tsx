@@ -232,6 +232,7 @@ const Chat = () => {
     const prompt = (location.state as any)?.initialPrompt;
     if (prompt && !initialPromptSent.current) {
       initialPromptSent.current = true;
+      inputRef.current = prompt;
       setInput(prompt);
       // Clear location state so refresh doesn't re-send
       window.history.replaceState({}, document.title);
@@ -360,6 +361,7 @@ const Chat = () => {
     const userMsg: Message = { id: Date.now().toString(), role: "user", content: pendingText, timestamp: new Date() };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
+    inputRef.current = "";
     setInput("");
     setIsTyping(true);
 
