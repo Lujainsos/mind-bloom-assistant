@@ -159,9 +159,9 @@ const Profile = () => {
                   <Mail className="h-3.5 w-3.5" /> {user.email}
                 </div>
                 <div className="flex items-center gap-1 mt-1">
-                  {isPremium ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
-                      <Crown className="h-3.5 w-3.5" /> Premium
+                  {profile?.plan && profile.plan !== "free" ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-primary capitalize">
+                      <Crown className="h-3.5 w-3.5" /> {profile.plan}
                     </span>
                   ) : (
                     <span className="text-xs text-muted-foreground">Free plan</span>

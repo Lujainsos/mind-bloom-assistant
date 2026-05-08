@@ -8,7 +8,7 @@ import mascotImg from "@/assets/mascot.jpg";
 const steps = [
   { icon: UserPlus, title: "Create Your Account", description: "Sign up for free in seconds. No credit card required." },
   { icon: MessageCircle, title: "Start Chatting", description: "Share what's on your mind. MindEase will listen and respond with empathy." },
-  { icon: Clock, title: "25 Minutes Free", description: "Each free session lasts 25 minutes. Upgrade for unlimited sessions anytime." },
+  { icon: Clock, title: "Pick a plan that fits you", description: "Free gives you 25 minutes of total chat time to try MindEase. Student, Premium, and Pro unlock more messages, longer memory, and deeper sessions." },
   { icon: Shield, title: "Stay Safe & Private", description: "All conversations are private and encrypted. Your data is never shared." },
 ];
 
