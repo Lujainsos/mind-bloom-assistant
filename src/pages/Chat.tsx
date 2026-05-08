@@ -202,6 +202,7 @@ const Chat = () => {
   const stopMicAndCommit = useCallback(() => {
     const next = commitPendingVoiceText();
     micStop();
+    if (next.trim()) lastSubmittedVoiceRef.current = { text: next.trim(), at: Date.now() };
     runVoiceBehavior(next, "voice stop auto-send");
   }, [commitPendingVoiceText, micStop, runVoiceBehavior]);
 
@@ -400,7 +401,9 @@ const Chat = () => {
       return;
     }
     isSendingRef.current = true;
-    lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
+    if (source.includes("voice") || source.includes("auto-send")) {
+      lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
+    }
     if (isListening) micStop();
     cancelPendingAutoSend();
 
