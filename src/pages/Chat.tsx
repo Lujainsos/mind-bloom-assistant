@@ -73,6 +73,8 @@ const Chat = () => {
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,29 +108,40 @@ const Chat = () => {
   // before a "final" result is emitted (common in Chrome when user taps stop).
   const lastInterimRef = useRef("");
 
-  const handleVoiceFinal = useCallback((text: string) => {
+  const commitVoiceText = useCallback((text: string) => {
+    const transcript = text.trim();
+    if (!transcript) return inputRef.current;
+
+    const next = inputRef.current.trim() ? `${inputRef.current.trim()} ${transcript}` : transcript;
+    inputRef.current = next;
+    setInput(next);
     setInterim("");
     lastInterimRef.current = "";
-    setInput(prev => {
-      const next = prev ? prev + " " + text : text;
-      if (voiceModeRef.current) {
-        const mode = voiceSettingsRef.current.autoSend;
-        if (mode === "off") {
-          // user must press send manually
-        } else if (mode === "confirm") {
-          setPendingVoiceConfirm(true);
-        } else {
-          // delay
-          if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
-          autoSendTimerRef.current = window.setTimeout(() => {
-            const form = document.querySelector("form");
-            form?.requestSubmit();
-          }, voiceSettingsRef.current.delayMs);
-        }
-      }
-      return next;
-    });
+    return next;
   }, []);
+
+  const commitPendingVoiceText = useCallback(() => {
+    const pending = lastInterimRef.current.trim();
+    return pending ? commitVoiceText(pending) : inputRef.current;
+  }, [commitVoiceText]);
+
+  const handleVoiceFinal = useCallback((text: string) => {
+    const next = commitVoiceText(text);
+    if (next.trim() && voiceModeRef.current) {
+      const mode = voiceSettingsRef.current.autoSend;
+      if (mode === "off") {
+        // user must press send manually
+      } else if (mode === "confirm") {
+        setPendingVoiceConfirm(true);
+      } else {
+        // delay
+        if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
+        autoSendTimerRef.current = window.setTimeout(() => {
+          formRef.current?.requestSubmit();
+        }, voiceSettingsRef.current.delayMs);
+      }
+    }
+  }, [commitVoiceText]);
 
   const handleVoiceInterim = useCallback((text: string) => {
     setInterim(text);
@@ -146,12 +159,9 @@ const Chat = () => {
   // Stops the mic and commits any uncommitted interim transcript into the input,
   // so the user can press Send right after tapping Stop.
   const stopMicAndCommit = useCallback(() => {
-    const pending = lastInterimRef.current.trim();
-    if (pending) {
-      handleVoiceFinal(pending);
-    }
+    commitPendingVoiceText();
     micStop();
-  }, [handleVoiceFinal, micStop]);
+  }, [commitPendingVoiceText, micStop]);
 
   const toggleMicSafe = useCallback(() => {
     if (isListening) stopMicAndCommit();
