@@ -210,6 +210,16 @@ const Chat = () => {
     else micStart();
   }, [isListening, stopMicAndCommit, micStart]);
 
+  const toggleVoiceMode = useCallback(() => {
+    if (voiceMode) {
+      setVoiceMode(false);
+      if (isListening) stopMicAndCommit();
+      return;
+    }
+    setVoiceMode(true);
+    if (!isListening) micStart();
+  }, [voiceMode, isListening, stopMicAndCommit, micStart]);
+
   // Cancel any pending auto-send when user types or stops voice mode
   const cancelPendingAutoSend = useCallback(() => {
     if (autoSendTimerRef.current) {
@@ -223,10 +233,10 @@ const Chat = () => {
     if (!voiceMode) cancelPendingAutoSend();
   }, [voiceMode, cancelPendingAutoSend]);
 
-  // When entering voice mode, auto-start the mic; stop when leaving
+  // Stop the mic when leaving voice mode. Starting happens in the click handler
+  // so browser speech APIs still see a direct user gesture.
   useEffect(() => {
     if (!micSupported) return;
-    if (voiceMode && !isListening) micStart();
     if (!voiceMode && isListening) stopMicAndCommit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceMode]);
