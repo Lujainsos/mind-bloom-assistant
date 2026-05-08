@@ -3,8 +3,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Sparkles, MessageCircle, BarChart3, Brain } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
 const STORAGE_PREFIX = "mindease.welcome.seen.";
+const TOUR_KEY = "welcome";
 
 const WelcomeModal = () => {
   const { user } = useAuth();
@@ -13,16 +15,39 @@ const WelcomeModal = () => {
   useEffect(() => {
     if (!user) return;
     const key = STORAGE_PREFIX + user.id;
-    if (!localStorage.getItem(key)) {
-      // small delay so it doesn't pop instantly
-      const t = setTimeout(() => setOpen(true), 600);
-      return () => clearTimeout(t);
-    }
+    if (localStorage.getItem(key)) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    (async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("tours_completed")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const done = (data?.tours_completed as Record<string, string> | null) ?? {};
+      if (done[TOUR_KEY]) {
+        localStorage.setItem(key, "1");
+        return;
+      }
+      timer = window.setTimeout(() => { if (!cancelled) setOpen(true); }, 600);
+    })();
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
   }, [user]);
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (user) localStorage.setItem(STORAGE_PREFIX + user.id, "1");
     setOpen(false);
+    if (!user) return;
+    const { data } = await supabase
+      .from("profiles")
+      .select("tours_completed")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const current = (data?.tours_completed as Record<string, string> | null) ?? {};
+    if (current[TOUR_KEY]) return;
+    const next = { ...current, [TOUR_KEY]: new Date().toISOString() };
+    await supabase.from("profiles").update({ tours_completed: next }).eq("user_id", user.id);
   };
 
   return (
