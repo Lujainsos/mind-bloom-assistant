@@ -62,6 +62,25 @@ const Home = () => {
   const [editingMood, setEditingMood] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [pendingChatPath, setPendingChatPath] = useState<{ state?: any } | null>(null);
+  const [introsDone, setIntrosDone] = useState(false);
+
+  // Wait until both the WelcomeModal and OnboardingTour have been dismissed
+  // before kicking off the spotlight tour, so they don't overlap.
+  useEffect(() => {
+    if (!user) return;
+    const check = () => {
+      const welcomeSeen = !!localStorage.getItem("mindease.welcome.seen." + user.id);
+      const tourSeen = !!localStorage.getItem("mindease_tour_seen_v1");
+      if (welcomeSeen && tourSeen) {
+        setIntrosDone(true);
+        return true;
+      }
+      return false;
+    };
+    if (check()) return;
+    const interval = window.setInterval(() => { if (check()) window.clearInterval(interval); }, 500);
+    return () => window.clearInterval(interval);
+  }, [user]);
 
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "there";
 
@@ -197,6 +216,8 @@ const Home = () => {
       <OnboardingTour />
       <PageTour
         id="home"
+        enabled={introsDone}
+        delayMs={400}
         steps={[
           { selector: '[data-tour="home-mood"]', title: "Mood check-in", body: "Log how you're feeling. You can pick more than one — and add a note for context." },
           { selector: '[data-tour="home-prompt"]', title: "Daily reflection", body: "A small prompt or quote to gently start your day." },
