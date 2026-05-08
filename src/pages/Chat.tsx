@@ -443,6 +443,13 @@ const Chat = () => {
       voiceMode ||
       (lastSendsRef.current.length >= 3 && pendingText.length < 40);
 
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: pendingText, timestamp: new Date() };
+    const updatedMessages = [...messages, userMsg];
+    setMessages(updatedMessages);
+    inputRef.current = "";
+    setInput("");
+    setIsTyping(true);
+
     let convId = activeConversationId;
     if (!convId) {
       convId = await createNewConversation();
@@ -458,13 +465,6 @@ const Chat = () => {
         loadConversations();
       }
     }
-
-    const userMsg: Message = { id: Date.now().toString(), role: "user", content: pendingText, timestamp: new Date() };
-    const updatedMessages = [...messages, userMsg];
-    setMessages(updatedMessages);
-    inputRef.current = "";
-    setInput("");
-    setIsTyping(true);
 
     await saveMessage(convId, "user", userMsg.content);
 
