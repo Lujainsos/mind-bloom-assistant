@@ -70,6 +70,8 @@ const Chat = () => {
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryConvId, setSummaryConvId] = useState<string | null>(null);
   const [summaryReason, setSummaryReason] = useState<"ended" | "limit_reached">("ended");
+  const [voiceDebugOpen, setVoiceDebugOpen] = useState(false);
+  const [submitTriggered, setSubmitTriggered] = useState<{ at: number; source: string } | null>(null);
   const limitTriggeredRef = useRef(false);
   const lastSendsRef = useRef<number[]>([]);
   const autoSendTimerRef = useRef<number | null>(null);
@@ -138,6 +140,7 @@ const Chat = () => {
         // delay
         if (autoSendTimerRef.current) window.clearTimeout(autoSendTimerRef.current);
         autoSendTimerRef.current = window.setTimeout(() => {
+          setSubmitTriggered({ at: Date.now(), source: "auto-send (delay)" });
           formRef.current?.requestSubmit();
         }, voiceSettingsRef.current.delayMs);
       }
@@ -335,6 +338,7 @@ const Chat = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitTriggered({ at: Date.now(), source: "form submit" });
     const pendingText = commitPendingVoiceText().trim();
     if (!pendingText || isLimitReached || isTyping) return;
     if (isListening) micStop();
@@ -575,6 +579,16 @@ const Chat = () => {
             >
               <SettingsIcon className="h-4 w-4" />
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={voiceDebugOpen ? "default" : "ghost"}
+              onClick={() => setVoiceDebugOpen(v => !v)}
+              title="Toggle voice debug panel"
+              className="text-xs"
+            >
+              🎙 Debug
+            </Button>
           </div>
         </div>
 
@@ -675,6 +689,35 @@ const Chat = () => {
                   >
                     <Check className="h-3 w-3" /> Send
                   </Button>
+                </div>
+              </div>
+            </div>
+          )}
+          {voiceDebugOpen && (
+            <div className="px-4 pt-3">
+              <div className="text-[11px] font-mono bg-muted/60 border border-border rounded-lg p-3 space-y-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-semibold text-foreground">Voice debug</span>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-foreground"
+                    onClick={() => setVoiceDebugOpen(false)}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div><span className="text-muted-foreground">isListening:</span> <span className={isListening ? "text-primary font-semibold" : ""}>{String(isListening)}</span></div>
+                <div><span className="text-muted-foreground">voiceMode:</span> {String(voiceMode)}</div>
+                <div><span className="text-muted-foreground">autoSend:</span> {voiceSettings.autoSend} {voiceSettings.autoSend === "delay" ? `(${voiceSettings.delayMs}ms)` : ""}</div>
+                <div><span className="text-muted-foreground">lang:</span> {voiceSettings.lang}</div>
+                <div className="break-words"><span className="text-muted-foreground">interim:</span> {interim || <em className="opacity-60">(empty)</em>}</div>
+                <div className="break-words"><span className="text-muted-foreground">committed (input):</span> {input || <em className="opacity-60">(empty)</em>}</div>
+                <div className="break-words"><span className="text-muted-foreground">lastInterimRef:</span> {lastInterimRef.current || <em className="opacity-60">(empty)</em>}</div>
+                <div>
+                  <span className="text-muted-foreground">submitTriggered:</span>{" "}
+                  {submitTriggered
+                    ? <span className="text-primary">{submitTriggered.source} @ {new Date(submitTriggered.at).toLocaleTimeString()}</span>
+                    : <em className="opacity-60">never</em>}
                 </div>
               </div>
             </div>
