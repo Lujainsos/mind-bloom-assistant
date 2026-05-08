@@ -334,14 +334,15 @@ const Chat = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLimitReached || isTyping) return;
+    const pendingText = commitPendingVoiceText().trim();
+    if (!pendingText || isLimitReached || isTyping) return;
 
     // Track recent send timestamps to detect rapid short messages
     const now = Date.now();
     lastSendsRef.current = [...lastSendsRef.current, now].filter(t => now - t < 60_000);
     const rapidShort =
       voiceMode ||
-      (lastSendsRef.current.length >= 3 && input.trim().length < 40);
+      (lastSendsRef.current.length >= 3 && pendingText.length < 40);
 
     let convId = activeConversationId;
     if (!convId) {
@@ -350,13 +351,13 @@ const Chat = () => {
       setActiveConversationId(convId);
       // Update title with first message snippet
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
-        const title = input.trim().slice(0, 50) || "New Session";
+        const title = pendingText.slice(0, 50) || "New Session";
         await supabase.from("conversations").update({ title }).eq("id", convId);
         loadConversations();
       }
     }
 
-    const userMsg: Message = { id: Date.now().toString(), role: "user", content: input.trim(), timestamp: new Date() };
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: pendingText, timestamp: new Date() };
     const updatedMessages = [...messages, userMsg];
     setMessages(updatedMessages);
     setInput("");
