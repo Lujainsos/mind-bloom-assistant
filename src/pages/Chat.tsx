@@ -667,8 +667,7 @@ const Chat = () => {
                     className="h-7 px-2 text-xs gap-1"
                     onClick={() => {
                       setPendingVoiceConfirm(false);
-                      const form = document.querySelector("form");
-                      form?.requestSubmit();
+                      formRef.current?.requestSubmit();
                     }}
                   >
                     <Check className="h-3 w-3" /> Send
@@ -677,7 +676,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <form onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
+          <form ref={formRef} onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
             {micSupported && (
               <Button
                 type="button"
@@ -695,7 +694,11 @@ const Chat = () => {
             <div className="flex-1 relative">
               <Input
                 value={input}
-                onChange={e => { setInput(e.target.value); cancelPendingAutoSend(); }}
+                onChange={e => {
+                  inputRef.current = e.target.value;
+                  setInput(e.target.value);
+                  cancelPendingAutoSend();
+                }}
                 placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
                 className="w-full"
                 disabled={isTyping}
@@ -706,7 +709,7 @@ const Chat = () => {
                 </p>
               )}
             </div>
-            <Button type="submit" size="icon" disabled={!input.trim() || isTyping}><Send className="h-4 w-4" /></Button>
+            <Button type="submit" size="icon" disabled={!(input.trim() || lastInterimRef.current.trim()) || isTyping}><Send className="h-4 w-4" /></Button>
           </form>
           </>
         )}
