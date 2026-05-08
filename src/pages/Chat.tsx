@@ -133,6 +133,7 @@ const Chat = () => {
 
   const handleVoiceFinal = useCallback((text: string) => {
     const transcript = text.trim();
+    if (!transcript) return;
     const recent = lastSubmittedVoiceRef.current;
     if (
       recent &&
