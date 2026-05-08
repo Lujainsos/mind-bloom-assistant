@@ -419,7 +419,7 @@ const Chat = () => {
       });
       return;
     }
-    if (isSendingRef.current || isTyping) {
+    if (isSendingRef.current) {
       console.warn("[chat] Send blocked: response already in progress", { source, isTyping, isSending: isSendingRef.current });
       toast({ title: "MindEase is still replying", description: "Please wait for the current response to finish." });
       return;
@@ -849,7 +849,6 @@ const Chat = () => {
                 size="icon"
                 variant={isListening ? "destructive" : "outline"}
                 onClick={toggleMicSafe}
-                disabled={isTyping}
                 className="shrink-0"
                 title={isListening ? "Stop recording" : "Start voice input"}
                 data-tour="mic"
@@ -861,13 +860,14 @@ const Chat = () => {
               <Input
                 value={input}
                 onChange={e => {
-                  inputRef.current = e.target.value;
-                  setInput(e.target.value);
+                  const next = e.target.value;
+                  inputRef.current = next;
+                  setInput(next);
                   cancelPendingAutoSend();
+                  console.info("[voice] Input changed", { length: next.length, interim, isListening });
                 }}
                 placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
                 className="w-full"
-                disabled={isTyping}
               />
               {isListening && interim && (
                 <p className="absolute -top-5 left-2 text-[11px] text-muted-foreground italic truncate max-w-full pr-2">
@@ -875,7 +875,14 @@ const Chat = () => {
                 </p>
               )}
             </div>
-            <Button type="submit" size="icon" disabled={!(input.trim() || lastInterimRef.current.trim()) || isTyping}><Send className="h-4 w-4" /></Button>
+            <Button
+              type="button"
+              size="icon"
+              onClick={handleSendClick}
+              disabled={!(input.trim() || lastInterimRef.current.trim())}
+            >
+              <Send className="h-4 w-4" />
+            </Button>
           </form>
           </>
         )}
