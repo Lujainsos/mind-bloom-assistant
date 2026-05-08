@@ -388,21 +388,44 @@ const Chat = () => {
   };
 
   const submitCurrentMessage = useCallback(async (source: string) => {
-    setSubmitTriggered({ at: Date.now(), source });
+    const triggeredAt = Date.now();
+    setSubmitTriggered({ at: triggeredAt, source });
+    console.info("[chat] Submit triggered", {
+      source,
+      inputRef: inputRef.current,
+      reactInput: input,
+      interim,
+      lastInterim: lastInterimRef.current,
+      isListening,
+      isTyping,
+      isSending: isSendingRef.current,
+      freeLimitReached: !isPaidProfile && isLimitReached,
+      monthlyLimitReached: isPaidPlan && monthlyReached,
+      voiceSettings: voiceSettingsRef.current,
+    });
     const pendingText = commitPendingVoiceText().trim();
     if (!pendingText) {
       console.warn("[chat] Send blocked: empty message", { source, input, interim, lastInterim: lastInterimRef.current });
       return;
     }
-    if (isLimitReached || monthlyReached) {
-      console.warn("[chat] Send blocked: usage limit reached", { source, isLimitReached, monthlyReached });
+    const freeLimitReached = !isPaidProfile && isLimitReached;
+    const paidLimitReached = isPaidPlan && monthlyReached;
+    if (freeLimitReached || paidLimitReached) {
+      console.warn("[chat] Send blocked: usage limit reached", { source, freeLimitReached, paidLimitReached, isLimitReached, monthlyReached, isPaidProfile, isPaidPlan });
+      toast({
+        title: "Usage limit reached",
+        description: paidLimitReached ? "You've reached this month's conversation limit." : "You've reached your free chat time limit.",
+        variant: "destructive",
+      });
       return;
     }
     if (isSendingRef.current || isTyping) {
       console.warn("[chat] Send blocked: response already in progress", { source, isTyping, isSending: isSendingRef.current });
+      toast({ title: "MindEase is still replying", description: "Please wait for the current response to finish." });
       return;
     }
     isSendingRef.current = true;
+    console.info("[chat] Message payload prepared", { source, textLength: pendingText.length, preview: pendingText.slice(0, 120) });
     if (source.includes("voice") || source.includes("auto-send") || isListening) {
       lastSubmittedVoiceRef.current = { text: pendingText, at: Date.now() };
     }
@@ -420,9 +443,8 @@ const Chat = () => {
     if (!convId) {
       convId = await createNewConversation();
       if (!convId) {
-        console.error("[chat] Send failed: conversation could not be created", { source });
-        isSendingRef.current = false;
-        return;
+        convId = `ephemeral-${Date.now()}`;
+        console.error("[chat] Conversation could not be created; continuing with an unsaved chat", { source, fallbackConversationId: convId });
       }
       setActiveConversationId(convId);
       // Update title with first message snippet
@@ -458,6 +480,7 @@ const Chat = () => {
 
     try {
       const historyForAI = updatedMessages.filter(m => m.id !== "welcome").map(m => ({ role: m.role, content: m.content }));
+      console.info("[chat] API request start", { source, conversationId: convId, historyCount: historyForAI.length, calmHint: rapidShort });
       const response = await fetch(CHAT_ENDPOINT, {
         method: "POST",
         headers: {
@@ -495,7 +518,7 @@ const Chat = () => {
       setIsTyping(false);
       isSendingRef.current = false;
     }
-  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isTyping, loadConversations, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, user, voiceMode, isPremium]);
+  }, [activeConversationId, cancelPendingAutoSend, commitPendingVoiceText, createNewConversation, input, interim, isLimitReached, isListening, isPaidPlan, isPaidProfile, isTyping, loadConversations, messages, micStop, monthlyReached, refetchMonthly, saveMessage, session?.access_token, setMonthlyUsed, toast, user, voiceMode, isPremium]);
 
   useEffect(() => {
     submitCurrentMessageRef.current = submitCurrentMessage;
@@ -503,7 +526,13 @@ const Chat = () => {
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
+    console.info("[chat] Form submit event", { input: inputRef.current, interim, isListening });
     void submitCurrentMessage("form submit");
+  };
+
+  const handleSendClick = () => {
+    console.info("[chat] Send button click", { input: inputRef.current, interim, isListening });
+    void submitCurrentMessage("send button click");
   };
 
   const isSessionExpired = (!isPaidProfile && isLimitReached) || (isPaidPlan && monthlyReached);
