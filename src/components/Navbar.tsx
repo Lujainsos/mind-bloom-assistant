@@ -114,9 +114,9 @@ const Navbar = () => {
                     </div>
                   </div>
                   <div className="pt-2 border-t">
-                    {isPremium ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-primary">
-                        <Crown className="h-3.5 w-3.5" /> Premium Plan
+                    {profile?.plan && profile.plan !== "free" ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-primary capitalize">
+                        <Crown className="h-3.5 w-3.5" /> {profile.plan} Plan
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">Free Plan</span>
