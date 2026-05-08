@@ -239,8 +239,7 @@ const Chat = () => {
       window.history.replaceState({}, document.title);
       // Trigger send after a tick so input is set
       setTimeout(() => {
-        const form = document.querySelector("form");
-        form?.requestSubmit();
+        formRef.current?.requestSubmit();
       }, 100);
     }
   }, [location.state]);
