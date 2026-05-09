@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 const langs = [
   { code: "en", label: "English" },
   { code: "tr", label: "Türkçe" },
+  { code: "ar", label: "العربية" },
 ];
 
 const LanguageSwitcher = () => {
