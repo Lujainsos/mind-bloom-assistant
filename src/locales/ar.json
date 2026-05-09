@@ -1,0 +1,93 @@
+{
+  "nav": {
+    "pricing": "الأسعار",
+    "howItWorks": "كيف يعمل",
+    "crisis": "مساعدة في الأزمات",
+    "admin": "المسؤول",
+    "login": "تسجيل الدخول",
+    "signup": "ابدأ الآن",
+    "logout": "تسجيل الخروج",
+    "journal": "اليوميات",
+    "resources": "الموارد"
+  },
+  "home": {
+    "welcomeBack": "مرحباً بعودتك",
+    "howFeeling": "كيف تشعر اليوم؟",
+    "moodCheck": "فحص المزاج اليومي",
+    "selectAll": "اختر كل ما ينطبق",
+    "moodsLogged_one": "تم تسجيل {{count}} مزاج اليوم ✓ — اضغط مرة أخرى للإزالة",
+    "moodsLogged_other": "تم تسجيل {{count}} حالات مزاج اليوم ✓ — اضغط مرة أخرى للإزالة",
+    "addNote": "إضافة ملاحظة",
+    "editNote": "تعديل الملاحظة",
+    "notePlaceholder": "ما الذي وراء هذا الشعور؟ (اختياري)",
+    "noteSaved": "تم حفظ الملاحظة",
+    "noteSaveFail": "تعذر حفظ الملاحظة",
+    "continueSession": "تابع من حيث توقفت",
+    "startSession": "ابدأ جلسة",
+    "openChat": "افتح المحادثة",
+    "upgrade": "ترقية",
+    "insights": "الرؤى والتقارير",
+    "insightsDesc": "أنماط المزاج، الإحصائيات، والرؤى الذكية",
+    "todayReflection": "تأمل اليوم",
+    "questionForYou": "سؤال لك",
+    "openJournal": "افتح اليوميات",
+    "journalDesc": "تأمل يومياً مع أسئلة موجهة",
+    "downloadReport": "تنزيل التقرير الشهري",
+    "sleepEnergy": "النوم والطاقة",
+    "sleepHours": "ساعات النوم",
+    "energyLevel": "مستوى الطاقة",
+    "starters": {
+      "anxious": "أشعر بالقلق اليوم",
+      "overthinking": "أفكر كثيراً",
+      "vent": "أحتاج إلى التنفيس",
+      "calm": "ساعدني على الهدوء",
+      "low": "أشعر بالإحباط",
+      "reflect": "أريد أن أتأمل"
+    },
+    "moods": {
+      "happy": "سعيد",
+      "neutral": "محايد",
+      "stressed": "متوتر",
+      "anxious": "قلق",
+      "sad": "حزين"
+    }
+  },
+  "journal": {
+    "title": "يومياتك",
+    "todaysPrompt": "سؤال اليوم",
+    "writeHere": "اكتب هنا...",
+    "save": "حفظ التدوينة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "noEntries": "لا توجد تدوينات بعد. ابدأ بسؤال اليوم!",
+    "noEntriesForDate": "لا توجد تدوينات في هذا التاريخ.",
+    "saved": "تم الحفظ",
+    "deleted": "تم الحذف",
+    "updated": "تم التحديث",
+    "confirmDelete": "حذف هذه التدوينة؟",
+    "filterByDate": "تصفية حسب التاريخ",
+    "allDates": "كل التواريخ",
+    "clearFilter": "مسح",
+    "edited": "معدل",
+    "streak": "سلسلة الأيام",
+    "streakLabel_one": "{{count}} يوم متتالي",
+    "streakLabel_other": "{{count}} أيام متتالية",
+    "totalEntries": "إجمالي التدوينات",
+    "thisMonth": "هذا الشهر",
+    "pickDate": "اختر تاريخاً"
+  },
+  "resources": {
+    "title": "موارد المعالجين والصحة النفسية",
+    "subtitle": "ابحث عن دعم متخصص في منطقتك",
+    "selectCountry": "اختر بلدك",
+    "hotlines": "خطوط المساعدة",
+    "clinics": "العيادات والمراكز",
+    "directories": "أدلة عبر الإنترنت",
+    "reading": "قراءات موصى بها"
+  },
+  "common": {
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "loading": "جارِ التحميل..."
+  }
+}
