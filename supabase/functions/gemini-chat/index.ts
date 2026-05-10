@@ -7,9 +7,9 @@ const corsHeaders = {
 };
 
 // Mode-specific token caps (tight to control cost)
-const TOKENS = { light: 160, standard: 500, deep: 900 };
-// Context window: last N messages
-const CTX = { freeOrStudent: 8, premiumOrPro: 12 };
+const TOKENS = { light: 140, standard: 420, deep: 800 };
+// Context window: last N messages (kept small — long-term memory is in session_summaries)
+const CTX = { freeOrStudent: 6, premiumOrPro: 10 };
 
 const BASE_SYSTEM_PROMPT = `You are MindEase, an emotionally intelligent AI mental wellness companion.
 
@@ -206,13 +206,13 @@ serve(async (req) => {
         messages: apiMessages,
         max_tokens: TOKENS[mode],
         temperature: mode === "light" ? 0.6 : 0.75,
+        stream: true,
       }),
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error("AI Gateway error:", JSON.stringify(data));
+    if (!response.ok || !response.body) {
+      const errText = await response.text().catch(() => "");
+      console.error("AI Gateway error:", response.status, errText);
       if (response.status === 429) {
         return new Response(
           JSON.stringify({ error: "Rate limited. Please wait and try again.", code: "quota_exceeded" }),
@@ -225,18 +225,71 @@ serve(async (req) => {
       });
     }
 
-    const reply = data.choices?.[0]?.message?.content || "I'm here for you. Could you tell me more about how you're feeling?";
+    // Stream upstream SSE → client. Parse delta tokens and emit a final `usage`
+    // event after the stream completes.
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const upstream = response.body.getReader();
+    let buffer = "";
+    let fullText = "";
 
-    // Increment usage for paid users (fire-and-forget; don't block the reply)
-    let usageInfo: any = null;
-    if (isPaid && userId) {
-      const { data: usageData } = await supabase.rpc("increment_message_usage");
-      usageInfo = usageData;
-    }
+    const stream = new ReadableStream({
+      async start(controller) {
+        // Send the detected mode up-front so client can show calmer indicator
+        controller.enqueue(encoder.encode(`event: meta\ndata: ${JSON.stringify({ mode })}\n\n`));
+        try {
+          while (true) {
+            const { value, done } = await upstream.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+            for (const raw of lines) {
+              const line = raw.trim();
+              if (!line.startsWith("data:")) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === "[DONE]") continue;
+              try {
+                const json = JSON.parse(payload);
+                const delta = json.choices?.[0]?.delta?.content ?? "";
+                if (delta) {
+                  fullText += delta;
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+                }
+              } catch {
+                // ignore non-JSON keepalives
+              }
+            }
+          }
+        } catch (err) {
+          console.error("stream read error", err);
+        }
 
-    return new Response(JSON.stringify({ reply, mode, usage: usageInfo }), {
+        if (!fullText) {
+          fullText = "I'm here for you. Could you tell me more about how you're feeling?";
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta: fullText })}\n\n`));
+        }
+
+        let usageInfo: any = null;
+        if (isPaid && userId) {
+          const { data: usageData } = await supabase.rpc("increment_message_usage");
+          usageInfo = usageData;
+        }
+        controller.enqueue(
+          encoder.encode(`event: done\ndata: ${JSON.stringify({ usage: usageInfo, mode, reply: fullText })}\n\n`),
+        );
+        controller.close();
+      },
+    });
+
+    return new Response(stream, {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+      },
     });
   } catch (error) {
     console.error("Error in gemini-chat:", error);
