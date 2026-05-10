@@ -80,6 +80,7 @@ const Chat = () => {
   const lastSubmittedVoiceRef = useRef<{ text: string; at: number } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef("");
+  const moodCacheRef = useRef<{ at: number; data: { mood: string; note: string | null }[] } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -468,22 +469,33 @@ const Chat = () => {
 
     await saveMessage(convId, "user", userMsg.content);
 
-    // Fetch today's mood entries to give the AI emotional context
+    // Fetch today's mood entries (cached for 5 min to avoid a DB call per send)
     let moodContext: { mood: string; note: string | null }[] = [];
     if (user) {
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
-      const { data: moodsToday } = await supabase
-        .from("mood_entries")
-        .select("mood, note")
-        .eq("user_id", user.id)
-        .gte("created_at", startOfDay.toISOString())
-        .order("created_at", { ascending: true });
-      moodContext = moodsToday || [];
+      const cached = moodCacheRef.current;
+      if (cached && Date.now() - cached.at < 5 * 60_000) {
+        moodContext = cached.data;
+      } else {
+        const startOfDay = new Date();
+        startOfDay.setHours(0, 0, 0, 0);
+        const { data: moodsToday } = await supabase
+          .from("mood_entries")
+          .select("mood, note")
+          .eq("user_id", user.id)
+          .gte("created_at", startOfDay.toISOString())
+          .order("created_at", { ascending: true });
+        moodContext = moodsToday || [];
+        moodCacheRef.current = { at: Date.now(), data: moodContext };
+      }
     }
 
     try {
-      const historyForAI = updatedMessages.filter(m => m.id !== "welcome").map(m => ({ role: m.role, content: m.content }));
+      // Only send the recent tail — the edge function handles deeper memory via session_summaries
+      const TAIL = 10;
+      const historyForAI = updatedMessages
+        .filter(m => m.id !== "welcome")
+        .slice(-TAIL)
+        .map(m => ({ role: m.role, content: m.content }));
       console.info("[chat] API request start", { source, conversationId: convId, historyCount: historyForAI.length, calmHint: rapidShort });
       const response = await fetch(CHAT_ENDPOINT, {
         method: "POST",
@@ -494,25 +506,62 @@ const Chat = () => {
         },
       body: JSON.stringify({ messages: historyForAI, isPremium, moodContext, calmHint: rapidShort }),
       });
-      const data = await response.json().catch((error) => {
-        console.error("[chat] Failed to parse AI response", error);
-        return null;
-      });
-      if (!response.ok) {
-        console.error("[chat] AI response failed", { status: response.status, data });
+      const isStream = response.ok && response.body && (response.headers.get("content-type") || "").includes("text/event-stream");
+      let botContent = "";
+      let usageFromStream: { messages_used?: number } | null = null;
+
+      if (isStream && response.body) {
+        const botId = (Date.now() + 1).toString();
+        // Insert empty assistant placeholder; hide typing dots once streaming starts
+        setMessages(prev => [...prev, { id: botId, role: "assistant", content: "", timestamp: new Date() }]);
+        setIsTyping(false);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split("\n\n");
+          buffer = events.pop() ?? "";
+          for (const evt of events) {
+            const isDone = evt.includes("event: done");
+            const dataLine = evt.split("\n").find(l => l.startsWith("data:"));
+            if (!dataLine) continue;
+            try {
+              const json = JSON.parse(dataLine.slice(5).trim());
+              if (isDone) {
+                usageFromStream = json.usage ?? null;
+                if (json.reply) botContent = json.reply;
+              } else if (typeof json.delta === "string") {
+                botContent += json.delta;
+                const snapshot = botContent;
+                setMessages(prev => prev.map(m => m.id === botId ? { ...m, content: snapshot } : m));
+              }
+            } catch {
+              // ignore parse errors
+            }
+          }
+        }
+      } else {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) console.error("[chat] AI response failed", { status: response.status, data });
+        botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
+        const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
+        setMessages(prev => [...prev, botMsg]);
+        usageFromStream = data?.usage ?? null;
       }
-      const botContent = response.ok && data?.reply ? data.reply : getErrorReply(response.status, data);
-      const botMsg: Message = { id: (Date.now() + 1).toString(), role: "assistant", content: botContent, timestamp: new Date() };
-      setMessages(prev => [...prev, botMsg]);
+
       await saveMessage(convId, "assistant", botContent);
       if (voiceSettingsRef.current.memoryOptIn && !convId.startsWith("ephemeral-")) {
-        await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+        // Don't await — fire and forget so UI isn't blocked
+        supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId).then(() => {});
       }
-      // Update usage counter for any paid plan, using the value returned by the edge function for instant UI feedback
-      if (data?.usage?.messages_used != null) {
-        setMonthlyUsed(data.usage.messages_used);
+      if (usageFromStream?.messages_used != null) {
+        setMonthlyUsed(usageFromStream.messages_used);
+      } else if (isPaidPlan) {
+        refetchMonthly();
       }
-      refetchMonthly();
     } catch (error) {
       console.error("[chat] Send failed", error);
       const fallback = "Something went wrong. I'm still here for you — please try again. 💜";
@@ -883,7 +932,7 @@ const Chat = () => {
               type="button"
               size="icon"
               onClick={handleSendClick}
-              disabled={!(input.trim() || lastInterimRef.current.trim())}
+              disabled={isTyping || !(input.trim() || lastInterimRef.current.trim())}
             >
               <Send className="h-4 w-4" />
             </Button>
