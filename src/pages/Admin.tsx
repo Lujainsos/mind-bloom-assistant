@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Users, UserCheck, Crown, MessageSquare, MessagesSquare, Activity, Shield } from "lucide-react";
+import { Users, UserCheck, Crown, MessageSquare, MessagesSquare, Activity, Shield, GraduationCap, Sparkles } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 type Stats = {
   totalProfiles: number;
   premiumUsers: number;
+  studentUsers: number;
+  proUsers: number;
   freeUsers: number;
   active24h: number;
   active7d: number;
@@ -38,9 +40,11 @@ const Admin = () => {
         const since24 = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-        const [profilesRes, premiumRes, sessionsRes, messagesRes, active24Res, active7dRes] = await Promise.all([
+        const [profilesRes, premiumRes, studentRes, proRes, sessionsRes, messagesRes, active24Res, active7dRes] = await Promise.all([
           supabase.from("profiles").select("id", { count: "exact", head: true }),
           supabase.from("profiles").select("id", { count: "exact", head: true }).eq("plan", "premium"),
+          supabase.from("profiles").select("id", { count: "exact", head: true }).eq("plan", "student"),
+          supabase.from("profiles").select("id", { count: "exact", head: true }).eq("plan", "pro"),
           supabase.from("conversations").select("id", { count: "exact", head: true }),
           supabase.from("messages").select("id", { count: "exact", head: true }),
           (supabase as any).from("usage_tracking").select("user_id", { count: "exact", head: true }).gte("last_active_at", since24),
@@ -49,11 +53,15 @@ const Admin = () => {
 
         const totalProfiles = profilesRes.count ?? 0;
         const premiumUsers = premiumRes.count ?? 0;
+        const studentUsers = studentRes.count ?? 0;
+        const proUsers = proRes.count ?? 0;
 
         setStats({
           totalProfiles,
           premiumUsers,
-          freeUsers: Math.max(0, totalProfiles - premiumUsers),
+          studentUsers,
+          proUsers,
+          freeUsers: Math.max(0, totalProfiles - premiumUsers - studentUsers - proUsers),
           active24h: active24Res.count ?? 0,
           active7d: active7dRes.count ?? 0,
           totalSessions: sessionsRes.count ?? 0,
@@ -88,7 +96,9 @@ const Admin = () => {
         ) : stats ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             <StatCard icon={Users} label="Total Users" value={stats.totalProfiles} accent />
-            <StatCard icon={Crown} label="Premium" value={stats.premiumUsers} accent />
+            <StatCard icon={GraduationCap} label="Student Plan" value={stats.studentUsers} accent />
+            <StatCard icon={Crown} label="Premium Plan" value={stats.premiumUsers} accent />
+            <StatCard icon={Sparkles} label="Pro Plan" value={stats.proUsers} accent />
             <StatCard icon={UserCheck} label="Free" value={stats.freeUsers} />
             <StatCard icon={Activity} label="Active 24h" value={stats.active24h} />
             <StatCard icon={Activity} label="Active 7 days" value={stats.active7d} />
