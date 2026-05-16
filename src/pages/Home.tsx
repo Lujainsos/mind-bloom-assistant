@@ -26,6 +26,7 @@ import SleepEnergyTracker from "@/components/SleepEnergyTracker";
 import WordCloud from "@/components/WordCloud";
 import MonthlyReportButton from "@/components/MonthlyReportButton";
 import { PageTour } from "@/components/PageTour";
+import BetaNotice from "@/components/BetaNotice";
 import mascotImg from "@/assets/mascot.jpg";
 
 const reflectivePrompts = [
@@ -226,6 +227,7 @@ const Home = () => {
       />
 
       <main className="container mx-auto px-4 pt-24 pb-12 max-w-2xl">
+        <BetaNotice />
         {/* Welcome */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
