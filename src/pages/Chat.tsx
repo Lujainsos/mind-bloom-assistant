@@ -922,7 +922,7 @@ const Chat = () => {
                   cancelPendingAutoSend();
                   console.info("[voice] Input changed", { length: next.length, interim, isListening });
                 }}
-                placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
+                placeholder={isListening ? (interim ? interim : t("chat.listening")) : voiceMode ? t("chat.voiceMode") : t("chat.placeholder")}
                 className="w-full"
               />
               {isListening && interim && (
