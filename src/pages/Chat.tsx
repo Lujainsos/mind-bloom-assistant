@@ -5,6 +5,7 @@ import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Tr
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import mascotImg from "@/assets/mascot.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -36,12 +37,12 @@ type Conversation = {
 const CHAT_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gemini-chat`;
 const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-const welcomeMessage: Message = {
+const buildWelcomeMessage = (text: string): Message => ({
   id: "welcome",
   role: "assistant",
-  content: "Hi there! 💜 I'm MindEase, your mental wellness companion. I'm here to listen and support you. How are you feeling today?",
+  content: text,
   timestamp: new Date(),
-};
+});
 
 const getErrorReply = (status: number, data: { error?: string; code?: string; retryAfter?: number } | null) => {
   if (status === 429 || data?.code === "quota_exceeded") {
@@ -56,6 +57,8 @@ const getErrorReply = (status: number, data: { error?: string; code?: string; re
 };
 
 const Chat = () => {
+  const { t } = useTranslation();
+  const welcomeMessage = buildWelcomeMessage(t("chat.welcome"));
   const [messages, setMessages] = useState<Message[]>([welcomeMessage]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
