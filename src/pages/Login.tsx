@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 
 const Login = () => {
   const [searchParams] = useSearchParams();
@@ -26,6 +27,7 @@ const Login = () => {
   const navigate = useNavigate();
   const { user, isReady } = useAuth();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const handleGoogle = async () => {
