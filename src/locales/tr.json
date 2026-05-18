@@ -89,5 +89,15 @@
     "cancel": "İptal",
     "save": "Kaydet",
     "loading": "Yükleniyor..."
+  },
+  "auth": {
+    "continueWithGoogle": "Google ile devam et",
+    "or": "veya"
+  },
+  "chat": {
+    "welcome": "Merhaba! 💜 Ben MindEase, ruhsal sağlık arkadaşın. Seni dinlemek ve desteklemek için buradayım. Bugün kendini nasıl hissediyorsun?",
+    "placeholder": "Aklındakini paylaş...",
+    "listening": "Dinliyorum...",
+    "voiceMode": "Sesli mod — konuşmaya başla"
   }
 }
