@@ -89,5 +89,15 @@
     "cancel": "Cancel",
     "save": "Save",
     "loading": "Loading..."
+  },
+  "auth": {
+    "continueWithGoogle": "Continue with Google",
+    "or": "or"
+  },
+  "chat": {
+    "welcome": "Hi there! 💜 I'm MindEase, your mental wellness companion. I'm here to listen and support you. How are you feeling today?",
+    "placeholder": "Share what's on your mind...",
+    "listening": "Listening...",
+    "voiceMode": "Voice mode — just speak"
   }
 }
