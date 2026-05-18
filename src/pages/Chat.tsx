@@ -683,7 +683,7 @@ const Chat = () => {
 
       {/* Main chat area */}
       <div className="flex-1 flex flex-col">
-        <div className="h-14 border-b flex items-center px-4 gap-3">
+        <div className="h-14 border-b flex items-center px-3 sm:px-4 gap-2 sm:gap-3">
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
           <button
             type="button"
@@ -768,7 +768,7 @@ const Chat = () => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           <AnimatePresence initial={false}>
             {messages.map(msg => {
               const isReflectionCard = msg.role === "assistant" && msg.content.includes("**💜 Reflection Card**");
@@ -776,7 +776,7 @@ const Chat = () => {
 
               return (
                 <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
+                  <div className={`max-w-[88%] sm:max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
                     isReflectionCard
                       ? "bg-gradient-card border border-primary/20 shadow-card rounded-bl-md"
                       : msg.role === "user"
@@ -898,7 +898,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <form ref={formRef} onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
+          <form ref={formRef} onSubmit={handleSend} className="p-3 sm:p-4 border-t flex gap-2 sm:gap-3 items-center">
             {micSupported && (
               <Button
                 type="button"
