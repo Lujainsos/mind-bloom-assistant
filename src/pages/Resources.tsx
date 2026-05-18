@@ -58,7 +58,11 @@ const Resources = () => {
               {country.hotlines.map((h, i) => (
                 <div key={i} className="text-sm">
                   <p className="font-medium text-foreground">{h.name}</p>
-                  <a href={`tel:${h.number.replace(/\s/g, "")}`} className="text-primary font-bold hover:underline">
+                  <a
+                    href={`tel:${h.number.replace(/\s/g, "")}`}
+                    dir="ltr"
+                    className="inline-block text-primary font-bold hover:underline ltr"
+                  >
                     {h.number}
                   </a>
                   {h.hours && <p className="text-xs text-muted-foreground">⏰ {h.hours}</p>}
@@ -81,7 +85,11 @@ const Resources = () => {
                     </p>
                   )}
                   {c.phone && (
-                    <a href={`tel:${c.phone.replace(/\s/g, "")}`} className="text-xs text-primary hover:underline">
+                    <a
+                      href={`tel:${c.phone.replace(/\s/g, "")}`}
+                      dir="ltr"
+                      className="inline-block text-xs text-primary hover:underline ltr"
+                    >
                       {c.phone}
                     </a>
                   )}

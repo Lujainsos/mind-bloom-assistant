@@ -5,6 +5,7 @@ import { Heart, Send, Clock, ArrowLeft, Menu, X, LogOut, Plus, MessageSquare, Tr
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import mascotImg from "@/assets/mascot.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -36,12 +37,12 @@ type Conversation = {
 const CHAT_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gemini-chat`;
 const PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-const welcomeMessage: Message = {
+const buildWelcomeMessage = (text: string): Message => ({
   id: "welcome",
   role: "assistant",
-  content: "Hi there! 💜 I'm MindEase, your mental wellness companion. I'm here to listen and support you. How are you feeling today?",
+  content: text,
   timestamp: new Date(),
-};
+});
 
 const getErrorReply = (status: number, data: { error?: string; code?: string; retryAfter?: number } | null) => {
   if (status === 429 || data?.code === "quota_exceeded") {
@@ -56,6 +57,8 @@ const getErrorReply = (status: number, data: { error?: string; code?: string; re
 };
 
 const Chat = () => {
+  const { t } = useTranslation();
+  const welcomeMessage = buildWelcomeMessage(t("chat.welcome"));
   const [messages, setMessages] = useState<Message[]>([welcomeMessage]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -680,7 +683,7 @@ const Chat = () => {
 
       {/* Main chat area */}
       <div className="flex-1 flex flex-col">
-        <div className="h-14 border-b flex items-center px-4 gap-3">
+        <div className="h-14 border-b flex items-center px-3 sm:px-4 gap-2 sm:gap-3">
           <button onClick={() => setSidebarOpen(true)} className="md:hidden text-muted-foreground"><Menu className="h-5 w-5" /></button>
           <button
             type="button"
@@ -765,7 +768,7 @@ const Chat = () => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
           <AnimatePresence initial={false}>
             {messages.map(msg => {
               const isReflectionCard = msg.role === "assistant" && msg.content.includes("**💜 Reflection Card**");
@@ -773,7 +776,7 @@ const Chat = () => {
 
               return (
                 <motion.div key={msg.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
+                  <div className={`max-w-[88%] sm:max-w-[80%] md:max-w-[65%] rounded-2xl px-4 py-3 ${
                     isReflectionCard
                       ? "bg-gradient-card border border-primary/20 shadow-card rounded-bl-md"
                       : msg.role === "user"
@@ -895,7 +898,7 @@ const Chat = () => {
               </div>
             </div>
           )}
-          <form ref={formRef} onSubmit={handleSend} className="p-4 border-t flex gap-3 items-center">
+          <form ref={formRef} onSubmit={handleSend} className="p-3 sm:p-4 border-t flex gap-2 sm:gap-3 items-center">
             {micSupported && (
               <Button
                 type="button"
@@ -919,7 +922,7 @@ const Chat = () => {
                   cancelPendingAutoSend();
                   console.info("[voice] Input changed", { length: next.length, interim, isListening });
                 }}
-                placeholder={isListening ? (interim ? interim : "Listening...") : voiceMode ? "Voice mode — just speak" : "Share what's on your mind..."}
+                placeholder={isListening ? (interim ? interim : t("chat.listening")) : voiceMode ? t("chat.voiceMode") : t("chat.placeholder")}
                 className="w-full"
               />
               {isListening && interim && (
