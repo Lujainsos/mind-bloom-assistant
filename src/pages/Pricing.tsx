@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Check, Heart, Sparkles, Loader2, GraduationCap } from "lucide-react";
+import { Check, Heart, Sparkles, Loader2, GraduationCap, XCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,10 @@ import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PLAN_META, PlanId } from "@/lib/plans";
 import StudentVerifyDialog from "@/components/StudentVerifyDialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 declare global {
   interface Window {
@@ -24,6 +28,7 @@ const PADDLE_PRICE_IDS: Partial<Record<PlanId, string>> = {
 };
 
 const ORDER: PlanId[] = ["free", "student", "premium", "pro"];
+const TIER_RANK: Record<PlanId, number> = { free: 0, student: 1, premium: 2, pro: 3 };
 
 const Pricing = () => {
   const { user } = useAuth();
@@ -32,8 +37,11 @@ const Pricing = () => {
   const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
   const [studentDialogOpen, setStudentDialogOpen] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
 
   const currentPlan = (profile?.plan as PlanId) || "free";
+  const currentRank = TIER_RANK[currentPlan];
+  const isPaid = currentPlan !== "free";
 
   useEffect(() => {
     if (window.Paddle) {
@@ -84,6 +92,22 @@ const Pricing = () => {
     }
   }, [user, profile, toast]);
 
+  const handleCancel = useCallback(async () => {
+    setCancelLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("paddle-cancel-subscription");
+      if (error || data?.error) throw new Error(data?.error || error?.message);
+      toast({
+        title: "Cancellation scheduled",
+        description: "Your plan will end at the next billing date. You'll keep access until then.",
+      });
+    } catch (e: any) {
+      toast({ title: "Cancellation failed", description: e.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setCancelLoading(false);
+    }
+  }, [toast]);
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -107,10 +131,31 @@ const Pricing = () => {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8 max-w-xl mx-auto"
+              className="bg-primary/10 border border-primary/20 rounded-2xl p-6 text-center mb-8 max-w-xl mx-auto space-y-3"
             >
               <Sparkles className="h-6 w-6 text-primary mx-auto mb-2" />
               <p className="font-display font-bold text-foreground capitalize">You're on the {currentPlan} plan 💜</p>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="font-display">
+                    <XCircle className="h-4 w-4 mr-1.5" /> Cancel subscription
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Cancel your {currentPlan} plan?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      You'll keep all {currentPlan} features until the end of your current billing period, then drop to Free. You can resubscribe anytime.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep my plan</AlertDialogCancel>
+                    <AlertDialogAction disabled={cancelLoading} onClick={handleCancel}>
+                      {cancelLoading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Cancelling...</> : "Confirm cancellation"}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </motion.div>
           )}
 
@@ -119,6 +164,9 @@ const Pricing = () => {
               const meta = PLAN_META[planId];
               const isCurrent = currentPlan === planId;
               const isHighlighted = !!meta.highlight;
+              const targetRank = TIER_RANK[planId];
+              const isUpgrade = targetRank > currentRank;
+              const isDowngrade = targetRank < currentRank && planId !== "free";
               return (
                 <motion.div
                   key={planId}
@@ -155,14 +203,46 @@ const Pricing = () => {
                     ))}
                   </ul>
                   {planId === "free" ? (
-                    <Link to={user ? "/home" : "/login?signup=true"}>
-                      <Button className="w-full font-display font-bold" variant="outline" size="lg">
-                        {user ? "Current" : "Get Started"}
-                      </Button>
-                    </Link>
+                    isPaid ? (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button className="w-full font-display font-bold" variant="outline" size="lg">
+                            Downgrade to Free
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Downgrade to Free?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This cancels your paid plan at the end of the current billing period.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Keep my plan</AlertDialogCancel>
+                            <AlertDialogAction disabled={cancelLoading} onClick={handleCancel}>Confirm</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    ) : (
+                      <Link to={user ? "/home" : "/login?signup=true"}>
+                        <Button className="w-full font-display font-bold" variant="outline" size="lg">
+                          {user ? "Current" : "Get Started"}
+                        </Button>
+                      </Link>
+                    )
                   ) : isCurrent ? (
                     <Button className="w-full font-display font-bold" variant="secondary" size="lg" disabled>
                       Current Plan
+                    </Button>
+                  ) : isDowngrade ? (
+                    <Button
+                      className="w-full font-display font-bold"
+                      variant="outline"
+                      size="lg"
+                      disabled
+                      title="To switch to a lower plan, cancel your current subscription first."
+                    >
+                      Cancel current plan to switch
                     </Button>
                   ) : (
                     <Button
@@ -176,6 +256,8 @@ const Pricing = () => {
                         <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</>
                       ) : planId === "student" && !profile?.student_verified_email ? (
                         "Verify student email"
+                      ) : isUpgrade ? (
+                        `Upgrade to ${meta.label}`
                       ) : (
                         `Choose ${meta.label}`
                       )}
