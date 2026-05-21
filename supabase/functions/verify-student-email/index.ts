@@ -38,7 +38,8 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const { action, email, code } = await req.json();
+    const { action, email: rawEmail, code } = await req.json();
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : rawEmail;
 
     if (action === "send") {
       if (!email || typeof email !== "string" || !STUDENT_DOMAIN_RE.test(email)) {
@@ -72,7 +73,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "Email and code required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       const codeHash = await sha256(code);
-      const { data: row } = await supabase.from("student_verifications")
+      const { data: row, error: lookupErr } = await supabase.from("student_verifications")
         .select("id, expires_at, consumed_at")
         .eq("user_id", userId)
         .eq("email", email)
@@ -81,7 +82,19 @@ serve(async (req) => {
         .limit(1)
         .maybeSingle();
 
-      if (!row) return new Response(JSON.stringify({ error: "Invalid code" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      if (lookupErr) console.error("lookup error", lookupErr);
+      if (!row) {
+        // Fallback: check if any pending code exists for this user/email (helps diagnose wrong-code vs wrong-email)
+        const { data: anyRow } = await supabase.from("student_verifications")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("email", email)
+          .is("consumed_at", null)
+          .limit(1)
+          .maybeSingle();
+        const msg = anyRow ? "Incorrect code. Please check the 6 digits and try again." : "No active code for this email. Please request a new one.";
+        return new Response(JSON.stringify({ error: msg }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       if (row.consumed_at) return new Response(JSON.stringify({ error: "Code already used" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       if (new Date(row.expires_at).getTime() < Date.now()) {
         return new Response(JSON.stringify({ error: "Code expired" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
