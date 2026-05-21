@@ -31,6 +31,17 @@ serve(async (req) => {
 
     const customData = body?.data?.custom_data;
     const userId = customData?.user_id;
+    const customPlan = customData?.plan as string | undefined;
+
+    // Map Paddle price IDs to plan tiers (fallback if custom_data.plan is missing)
+    const PRICE_TO_PLAN: Record<string, "student" | "premium" | "pro"> = {
+      "pri_01ks68qffjzy00pgzvd73y79x4": "student",
+      "pri_01kp3bv5h50ycp181q3te4bz7m": "premium",
+      "pri_01ks68twaz563e65wjc1rakner": "pro",
+    };
+    const items = body?.data?.items ?? [];
+    const firstPriceId = items?.[0]?.price?.id ?? items?.[0]?.price_id;
+    const resolvedPlan = customPlan ?? PRICE_TO_PLAN[firstPriceId] ?? "premium";
 
     if (!userId) {
       console.log("No user_id in custom_data, skipping");
@@ -49,7 +60,7 @@ serve(async (req) => {
       eventType === "subscription.resumed"
     ) {
       const status = body?.data?.status;
-      const plan = status === "active" || status === "trialing" ? "premium" : "free";
+      const plan = status === "active" || status === "trialing" ? resolvedPlan : "free";
 
       console.log(`Updating user ${userId} to plan: ${plan}`);
 
