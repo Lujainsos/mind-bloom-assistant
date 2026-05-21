@@ -17,7 +17,11 @@ declare global {
   }
 }
 
-const PADDLE_PRICE_ID = "pri_01kp3bv5h50ycp181q3te4bz7m";
+const PADDLE_PRICE_IDS: Partial<Record<PlanId, string>> = {
+  student: "pri_01ks68qffjzy00pgzvd73y79x4",
+  premium: "pri_01kp3bv5h50ycp181q3te4bz7m",
+  pro: "pri_01ks68twaz563e65wjc1rakner",
+};
 
 const ORDER: PlanId[] = ["free", "student", "premium", "pro"];
 
@@ -56,11 +60,16 @@ const Pricing = () => {
       return;
     }
 
+    const priceId = PADDLE_PRICE_IDS[planId];
+    if (!priceId) {
+      toast({ title: "Plan unavailable", description: "Missing price ID for this plan.", variant: "destructive" });
+      return;
+    }
+
     setCheckoutLoading(planId);
     try {
-      // NOTE: Premium uses real Paddle price; Student/Pro reuse same checkout until dedicated price IDs are provided
       const response = await supabase.functions.invoke("paddle-checkout", {
-        body: { user_id: user.id, email: user.email, price_id: PADDLE_PRICE_ID },
+        body: { user_id: user.id, email: user.email, price_id: priceId, plan: planId },
       });
       if (response.error || !response.data?.transaction_id) {
         throw new Error(response.error?.message || "Could not create checkout");

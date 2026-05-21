@@ -21,7 +21,7 @@ serve(async (req) => {
       });
     }
 
-    const { user_id, email, price_id, return_url } = await req.json();
+    const { user_id, email, price_id, plan, return_url } = await req.json();
 
     if (!user_id || !price_id) {
       return new Response(JSON.stringify({ error: "user_id and price_id required" }), {
@@ -39,7 +39,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         items: [{ price_id, quantity: 1 }],
-        custom_data: { user_id },
+        custom_data: { user_id, plan: plan ?? null },
         ...(email ? { customer: { email } } : {}),
       }),
     });
