@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { sendLovableEmail } from "npm:@lovable.dev/email-js@0.0.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,6 +8,32 @@ const corsHeaders = {
 };
 
 const STUDENT_DOMAIN_RE = /\.(edu|ac)\.[a-z]{2,3}$|\.edu$/i;
+const CODE_TTL_MINUTES = 15;
+const RESEND_COOLDOWN_SECONDS = 60;
+
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+const createCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+
+const hashCode = async (userId: string, email: string, code: string) => {
+  const data = new TextEncoder().encode(`${userId}:${email}:${code}:${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+const codeEmailHtml = (code: string) => `
+  <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#ffffff;padding:28px;color:#2b2440;">
+    <div style="max-width:480px;margin:0 auto;border:1px solid #eee7ff;border-radius:16px;padding:28px;">
+      <h1 style="font-size:22px;margin:0 0 10px;">Your MindEase student verification code</h1>
+      <p style="font-size:14px;line-height:1.5;color:#6b6480;margin:0 0 22px;">Enter this code in MindEase to verify your student email. It expires in ${CODE_TTL_MINUTES} minutes.</p>
+      <div style="font-size:38px;font-weight:800;letter-spacing:10px;text-align:center;background:#f3edff;color:#5b3fb5;padding:20px;border-radius:12px;">${code}</div>
+      <p style="font-size:12px;color:#9c95b3;margin:22px 0 0;text-align:center;">If you didn't request this, you can safely ignore this email.</p>
+    </div>
+  </div>`;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
