@@ -32,7 +32,7 @@ const TIER_RANK: Record<PlanId, number> = { free: 0, student: 1, premium: 2, pro
 
 const Pricing = () => {
   const { user } = useAuth();
-  const { profile, loading } = useProfile();
+  const { profile, loading, refetch } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
@@ -42,6 +42,7 @@ const Pricing = () => {
   const currentPlan = (profile?.plan as PlanId) || "free";
   const currentRank = TIER_RANK[currentPlan];
   const isPaid = currentPlan !== "free";
+  const isStudentVerified = Boolean(profile?.student_email_verified || profile?.student_verified_email);
 
   useEffect(() => {
     if (window.Paddle) {
@@ -63,7 +64,7 @@ const Pricing = () => {
       toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
       return;
     }
-    if (planId === "student" && !profile?.student_verified_email) {
+    if (planId === "student" && !isStudentVerified) {
       setStudentDialogOpen(true);
       return;
     }
@@ -90,7 +91,7 @@ const Pricing = () => {
     } finally {
       setCheckoutLoading(null);
     }
-  }, [user, profile, toast]);
+  }, [user, profile, isStudentVerified, toast]);
 
   const handleCancel = useCallback(async () => {
     setCancelLoading(true);
@@ -254,7 +255,7 @@ const Pricing = () => {
                     >
                       {checkoutLoading === planId ? (
                         <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</>
-                      ) : planId === "student" && !profile?.student_verified_email ? (
+                      ) : planId === "student" && !isStudentVerified ? (
                         "Verify student email"
                       ) : isUpgrade ? (
                         `Upgrade to ${meta.label}`
@@ -280,6 +281,7 @@ const Pricing = () => {
         onOpenChange={setStudentDialogOpen}
         onVerified={() => {
           setStudentDialogOpen(false);
+          refetch();
           toast({ title: "Email verified!", description: "You can now subscribe to the Student plan." });
         }}
       />

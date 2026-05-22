@@ -8,6 +8,7 @@ type Profile = {
   paddle_customer_id: string | null;
   avatar: string | null;
   student_verified_email: string | null;
+  student_email_verified?: boolean;
 };
 
 export const useProfile = () => {
@@ -23,7 +24,7 @@ export const useProfile = () => {
     }
     const { data } = await supabase
       .from("profiles")
-      .select("plan, paddle_subscription_id, paddle_customer_id, avatar, student_verified_email")
+      .select("*")
       .eq("user_id", user.id)
       .single();
     setProfile(data as Profile | null);
