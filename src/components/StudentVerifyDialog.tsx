@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,13 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
 
   const sendCode = async () => {
     setLoading(true);
@@ -27,8 +34,12 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
         body: { action: "send", email: email.trim() },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message);
-      toast({ title: "Code sent", description: "Check your student email for a 6-digit code." });
+      toast({
+        title: "Verification email sent ✉️",
+        description: "Check your student inbox (and spam/junk folder) for a 6-digit code.",
+      });
       setStep("code");
+      setResendCooldown(45);
     } catch (e: any) {
       toast({ title: "Could not send code", description: e.message || "Please use a valid student email (.edu, .ac.uk, .edu.tr).", variant: "destructive" });
     } finally {
@@ -63,7 +74,7 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
             Verify your student status
           </DialogTitle>
           <DialogDescription>
-            Enter your school email to unlock the Student plan. We'll send you a 6-digit code.
+            Enter your school email to unlock the Student plan. We'll email you a 6-digit code.
           </DialogDescription>
         </DialogHeader>
         {step === "email" ? (
@@ -85,6 +96,10 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
           </div>
         ) : (
           <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
+              Don't see it? Check your spam/junk folder.
+            </p>
             <div className="space-y-2">
               <Label htmlFor="student-code">6-digit code</Label>
               <Input
@@ -105,6 +120,15 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
               </Button>
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full"
+              disabled={loading || resendCooldown > 0}
+              onClick={sendCode}
+            >
+              {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
+            </Button>
           </div>
         )}
       </DialogContent>
