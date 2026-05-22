@@ -39,7 +39,7 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
         description: "Check your student inbox (and spam/junk folder) for a 6-digit code.",
       });
       setStep("code");
-      setResendCooldown(45);
+      setResendCooldown(60);
     } catch (e: any) {
       toast({ title: "Could not send code", description: e.message || "Please use a valid student email (.edu, .ac.uk, .edu.tr).", variant: "destructive" });
     } finally {
