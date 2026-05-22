@@ -8,11 +8,6 @@ const corsHeaders = {
 
 const STUDENT_DOMAIN_RE = /\.(edu|ac)\.[a-z]{2,3}$|\.edu$/i;
 
-async function sha256(text: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -22,15 +17,21 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
-    const userClient = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: authHeader } } },
-    );
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    // Admin client (service role) — used to update the profile.
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    // Client bound to the caller's JWT — used to identify which user is verifying.
+    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    // Isolated client used to send/verify OTPs for the student email
+    // WITHOUT touching the caller's auth session.
+    const otpClient = createClient(SUPABASE_URL, ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
 
     const { data: userData } = await userClient.auth.getUser();
     const userId = userData?.user?.id;
@@ -48,22 +49,25 @@ serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const generated = String(Math.floor(100000 + Math.random() * 900000));
-      const codeHash = await sha256(generated);
-      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
-      // Invalidate any prior pending codes for this user/email
-      await supabase.from("student_verifications").update({ consumed_at: new Date().toISOString() })
-        .eq("user_id", userId).eq("email", email).is("consumed_at", null);
-
-      await supabase.from("student_verifications").insert({
-        user_id: userId, email, code_hash: codeHash, expires_at: expiresAt,
+      // Use Supabase Auth's built-in OTP email (no custom domain required).
+      // shouldCreateUser:true ensures it works for emails that aren't existing users.
+      const { error: otpErr } = await otpClient.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true },
       });
+      if (otpErr) {
+        console.error("[student-verify] signInWithOtp error", otpErr);
+        const msg = /rate|seconds/i.test(otpErr.message)
+          ? "Please wait a moment before requesting another code."
+          : "Could not send verification email. Please try again.";
+        return new Response(JSON.stringify({ error: msg }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
-      // TODO: send via Resend when RESEND_API_KEY is configured. For now, log for dev.
-      console.log(`[student-verify] code for ${email}: ${generated}`);
-
-      return new Response(JSON.stringify({ ok: true, dev_code: generated }), {
+      console.log(`[student-verify] OTP sent to ${email} for user ${userId}`);
+      return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -72,36 +76,37 @@ serve(async (req) => {
       if (!email || !code) {
         return new Response(JSON.stringify({ error: "Email and code required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      const codeHash = await sha256(code);
-      const { data: row, error: lookupErr } = await supabase.from("student_verifications")
-        .select("id, expires_at, consumed_at")
-        .eq("user_id", userId)
-        .eq("email", email)
-        .eq("code_hash", codeHash)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
 
-      if (lookupErr) console.error("lookup error", lookupErr);
-      if (!row) {
-        // Fallback: check if any pending code exists for this user/email (helps diagnose wrong-code vs wrong-email)
-        const { data: anyRow } = await supabase.from("student_verifications")
-          .select("id")
-          .eq("user_id", userId)
-          .eq("email", email)
-          .is("consumed_at", null)
-          .limit(1)
-          .maybeSingle();
-        const msg = anyRow ? "Incorrect code. Please check the 6 digits and try again." : "No active code for this email. Please request a new one.";
+      // Verify the OTP against Supabase Auth on the isolated client (does not affect caller's session).
+      const { data: verifyData, error: verifyErr } = await otpClient.auth.verifyOtp({
+        email,
+        token: String(code).trim(),
+        type: "email",
+      });
+      if (verifyErr || !verifyData?.user) {
+        console.error("[student-verify] verifyOtp failed", verifyErr);
+        const msg = /expired/i.test(verifyErr?.message || "")
+          ? "Code expired. Please request a new one."
+          : "Incorrect or expired code. Please check the 6 digits.";
         return new Response(JSON.stringify({ error: msg }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
-      if (row.consumed_at) return new Response(JSON.stringify({ error: "Code already used" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      if (new Date(row.expires_at).getTime() < Date.now()) {
-        return new Response(JSON.stringify({ error: "Code expired" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+      // Mark the caller's profile as verified.
+      const { error: updErr } = await admin.from("profiles")
+        .update({ student_verified_email: email })
+        .eq("user_id", userId);
+      if (updErr) console.error("[student-verify] profile update failed", updErr);
+
+      // Clean up the throwaway auth user created by the OTP flow so it doesn't
+      // collide with future verifications for the same student email.
+      try {
+        await admin.auth.admin.deleteUser(verifyData.user.id);
+      } catch (e) {
+        console.warn("[student-verify] cleanup deleteUser failed (non-fatal)", e);
       }
 
-      await supabase.from("student_verifications").update({ consumed_at: new Date().toISOString() }).eq("id", row.id);
-      await supabase.from("profiles").update({ student_verified_email: email }).eq("user_id", userId);
+      // Sign out the isolated OTP client so its session is discarded.
+      try { await otpClient.auth.signOut(); } catch (_) { /* noop */ }
 
       return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
