@@ -42,6 +42,7 @@ const Pricing = () => {
   const currentPlan = (profile?.plan as PlanId) || "free";
   const currentRank = TIER_RANK[currentPlan];
   const isPaid = currentPlan !== "free";
+  const isStudentVerified = Boolean(profile?.student_email_verified || profile?.student_verified_email);
 
   useEffect(() => {
     if (window.Paddle) {
@@ -63,7 +64,7 @@ const Pricing = () => {
       toast({ title: "Please log in first", description: "You need an account to subscribe.", variant: "destructive" });
       return;
     }
-    if (planId === "student" && !profile?.student_verified_email) {
+    if (planId === "student" && !isStudentVerified) {
       setStudentDialogOpen(true);
       return;
     }
@@ -90,7 +91,7 @@ const Pricing = () => {
     } finally {
       setCheckoutLoading(null);
     }
-  }, [user, profile, toast]);
+  }, [user, profile, isStudentVerified, toast]);
 
   const handleCancel = useCallback(async () => {
     setCancelLoading(true);
