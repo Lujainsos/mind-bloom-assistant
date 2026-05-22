@@ -1,1 +1,7 @@
 project_id = "vxxtxfpnhwzxcxvrqptl"
+
+# Customize the OTP email so it shows the 6-digit code prominently
+# instead of a magic login link. Used by the student-email verification flow.
+[auth.email.template.magic_link]
+subject = "Your MindEase verification code"
+content_path = "./supabase/templates/magic_link.html"
