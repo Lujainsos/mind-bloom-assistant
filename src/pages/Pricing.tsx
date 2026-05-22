@@ -255,7 +255,7 @@ const Pricing = () => {
                     >
                       {checkoutLoading === planId ? (
                         <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Processing...</>
-                      ) : planId === "student" && !profile?.student_verified_email ? (
+                      ) : planId === "student" && !isStudentVerified ? (
                         "Verify student email"
                       ) : isUpgrade ? (
                         `Upgrade to ${meta.label}`
@@ -281,6 +281,7 @@ const Pricing = () => {
         onOpenChange={setStudentDialogOpen}
         onVerified={() => {
           setStudentDialogOpen(false);
+          window.location.reload();
           toast({ title: "Email verified!", description: "You can now subscribe to the Student plan." });
         }}
       />
