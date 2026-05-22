@@ -123,38 +123,47 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "Email and code required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // Verify the OTP against Supabase Auth on the isolated client (does not affect caller's session).
-      const { data: verifyData, error: verifyErr } = await otpClient.auth.verifyOtp({
-        email,
-        token: String(code).trim(),
-        type: "email",
-      });
-      if (verifyErr || !verifyData?.user) {
-        console.error("[student-verify] verifyOtp failed", verifyErr);
-        const msg = /expired/i.test(verifyErr?.message || "")
-          ? "Code expired. Please request a new one."
-          : "Incorrect or expired code. Please check the 6 digits.";
-        return new Response(JSON.stringify({ error: msg }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const normalizedCode = String(code).trim();
+      if (!/^\d{6}$/.test(normalizedCode)) {
+        return json({ error: "Enter the 6-digit verification code." }, 400);
       }
+
+      const { data: latest, error: lookupErr } = await admin.from("student_verifications")
+        .select("id, code_hash, expires_at")
+        .eq("user_id", userId)
+        .eq("email", email)
+        .is("consumed_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (lookupErr) {
+        console.error("[student-verify] code lookup failed", lookupErr);
+        return json({ error: "Could not verify code. Please try again." }, 500);
+      }
+      if (!latest) return json({ error: "Code expired. Please request a new one." }, 400);
+      if (new Date(latest.expires_at).getTime() < Date.now()) {
+        return json({ error: "Code expired. Please request a new one." }, 400);
+      }
+
+      const enteredHash = await hashCode(userId, email, normalizedCode);
+      if (enteredHash !== latest.code_hash) {
+        console.warn(`[student-verify] invalid code for ${email} user ${userId}`);
+        return json({ error: "Invalid code. Please check the 6 digits." }, 400);
+      }
+
+      const { error: consumeErr } = await admin.from("student_verifications")
+        .update({ consumed_at: new Date().toISOString() })
+        .eq("id", latest.id);
+      if (consumeErr) console.error("[student-verify] consume update failed", consumeErr);
 
       // Mark the caller's profile as verified.
       const { error: updErr } = await admin.from("profiles")
-        .update({ student_verified_email: email })
+        .update({ student_verified_email: email, student_email_verified: true })
         .eq("user_id", userId);
       if (updErr) console.error("[student-verify] profile update failed", updErr);
 
-      // Clean up the throwaway auth user created by the OTP flow so it doesn't
-      // collide with future verifications for the same student email.
-      try {
-        await admin.auth.admin.deleteUser(verifyData.user.id);
-      } catch (e) {
-        console.warn("[student-verify] cleanup deleteUser failed (non-fatal)", e);
-      }
-
-      // Sign out the isolated OTP client so its session is discarded.
-      try { await otpClient.auth.signOut(); } catch (_) { /* noop */ }
-
-      return new Response(JSON.stringify({ ok: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return json({ ok: true });
     }
 
     return new Response(JSON.stringify({ error: "Unknown action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
