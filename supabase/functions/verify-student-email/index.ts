@@ -111,6 +111,7 @@ serve(async (req) => {
         }, { apiKey: LOVABLE_API_KEY });
       } catch (emailErr) {
         console.error("[student-verify] email send failed", emailErr);
+        await admin.from("student_verifications").delete().eq("code_hash", codeHash).eq("user_id", userId);
         return json({ error: "Could not send verification email. Please try again." }, 500);
       }
 
