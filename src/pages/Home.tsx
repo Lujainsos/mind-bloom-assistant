@@ -58,7 +58,7 @@ const Home = () => {
   const { t } = useTranslation();
   const { isPremium, isPaidPlan } = useProfile();
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
-  const [lastSession, setLastSession] = useState<{ title: string; snippet: string } | null>(null);
+  const [lastSession, setLastSession] = useState<{ id: string; title: string; snippet: string } | null>(null);
   const [todayMoodMap, setTodayMoodMap] = useState<Record<string, { id: string; note: string | null }>>({});
   const [editingMood, setEditingMood] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -110,7 +110,7 @@ const Home = () => {
       .order("created_at", { ascending: false })
       .limit(1);
     const snippet = msgs?.[0]?.content?.slice(0, 100) || "";
-    setLastSession({ title: conv.title, snippet: snippet + (snippet.length >= 100 ? "…" : "") });
+    setLastSession({ id: conv.id, title: conv.title, snippet: snippet + (snippet.length >= 100 ? "…" : "") });
   }, [user]);
 
   const checkTodayMoods = useCallback(async () => {
@@ -364,7 +364,7 @@ const Home = () => {
           >
             <h2 className="font-display font-bold text-lg text-foreground mb-3">{t("home.continueSession")}</h2>
             <button
-              onClick={() => enterChat()}
+              onClick={() => enterChat({ openConversationId: lastSession.id })}
               className="w-full text-left bg-gradient-card rounded-2xl p-5 border shadow-card hover:shadow-elevated transition-shadow group"
             >
               <div className="flex items-start justify-between gap-3">
