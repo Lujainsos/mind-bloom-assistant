@@ -21,6 +21,7 @@ import Crisis from "./pages/Crisis";
 import Admin from "./pages/Admin";
 import Journal from "./pages/Journal";
 import Resources from "./pages/Resources";
+import Unsubscribe from "./pages/Unsubscribe";
 
 const queryClient = new QueryClient();
 
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/journal" element={<ProtectedRoute><Journal /></ProtectedRoute>} />
               <Route path="/resources" element={<Resources />} />
+              <Route path="/unsubscribe" element={<Unsubscribe />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/how-it-works" element={<HowItWorks />} />
               <Route path="/crisis" element={<Crisis />} />
