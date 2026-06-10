@@ -674,6 +674,10 @@ const Chat = () => {
               <p className="text-[10px] text-muted-foreground mt-1">25 min total — does not reset</p>
             </div>
           )}
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-muted-foreground" onClick={() => navigate("/home")}>
             <ArrowLeft className="h-4 w-4" /> Back to Home
           </Button>
