@@ -698,6 +698,10 @@ const Chat = () => {
             <span className="font-display font-bold text-foreground">MindEase</span>
           </button>
           <div className="ml-auto flex items-center gap-1">
+            <div className="hidden sm:flex items-center gap-0.5">
+              <ThemeToggle />
+              <LanguageSwitcher />
+            </div>
             <Button
               type="button"
               size="sm"
