@@ -69,8 +69,21 @@ serve(async (req) => {
         user_id: userId, email, code_hash: codeHash, expires_at: expiresAt,
       });
 
-      // SECURITY: never return the code to the client. Log server-side only until Resend is wired up.
-      console.log(`[student-verify] code generated for ${email} (user ${userId})`);
+      // Send the verification code via Lovable Emails (transactional).
+      const { error: sendError } = await supabase.functions.invoke("send-transactional-email", {
+        body: {
+          templateName: "student-verification-code",
+          recipientEmail: email,
+          idempotencyKey: `student-verify-${userId}-${Date.now()}`,
+          templateData: { code: generated },
+        },
+      });
+      if (sendError) {
+        console.error("[student-verify] failed to enqueue email", sendError);
+        return new Response(JSON.stringify({ error: "Could not send code. Please try again." }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
