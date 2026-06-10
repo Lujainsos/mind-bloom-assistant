@@ -178,9 +178,23 @@ serve(async (req) => {
     // If user is using voice or sending many rapid short messages, downshift to calmer/concise replies
     if (calmHint && mode === "standard") mode = "light";
 
+    // Detect a streak of short / low-engagement user replies in a row
+    const userMsgs = messages.filter((m: ChatMessage) => m.role === "user");
+    let shortStreak = 0;
+    for (let i = userMsgs.length - 1; i >= 0; i--) {
+      const t = (userMsgs[i]?.content || "").trim();
+      if (t.length <= 12 || LOW_VALUE.test(t)) shortStreak++;
+      else break;
+    }
+    if (shortStreak >= 2) mode = "light";
+
     const modeAddon = mode === "light" ? LIGHT_ADDON : mode === "deep" ? DEEP_ADDON : STANDARD_ADDON;
     const tierAddon = isPremiumish ? PREMIUM_ADDON : FREE_ADDON;
     let systemPrompt = BASE_SYSTEM_PROMPT + modeAddon + tierAddon;
+
+    if (shortStreak >= 2) {
+      systemPrompt += `\n\nSHORT-REPLY STREAK: The user has given ${shortStreak} short/low-engagement replies in a row. Do NOT ask another question this turn. Offer warmth, a gentle observation or normalization, and one tiny practical suggestion (e.g. a slow breath, a grounding cue, or a one-line journaling idea). Leave the door open without pressure.`;
+    }
 
     if (calmHint) {
       systemPrompt += `\n\nDELIVERY: The user is speaking aloud or sending rapid short messages. Reply calmly and concisely (1–3 short sentences). Soft, grounding tone. Avoid lists or long structure.`;
