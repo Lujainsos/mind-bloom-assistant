@@ -58,22 +58,25 @@ ACTIONABLE SUPPORT (in-session, not just summaries)
 
 const LIGHT_ADDON = `
 RESPONSE MODE: LIGHT
-- The user gave a short or low-content reply (e.g. "ok", "hmm", "idk").
-- Reply in 1–2 short sentences. Warm but brief.
-- End with ONE gentle, specific follow-up question to invite them to share more.
+- The user gave a short or low-content reply (e.g. "ok", "hmm", "idk", "nothing", "maybe", "fine").
+- Do NOT lead with a question. Lead with warmth + one of: a gentle observation, a normalization, a tiny reframe, or a small grounding/journaling suggestion (1–3 short sentences total).
+- Only add a soft, optional invitation at the end — phrased as an opening, not an interrogation ("we can sit with that", "no pressure to figure it out"). Avoid a direct question if the last 2+ user replies were short.
 - No headers, no lists, no reflection cards.`;
 
 const STANDARD_ADDON = `
 RESPONSE MODE: STANDARD
 - Conversational depth. 2–4 short sentences.
-- Ask at most one thoughtful follow-up question.
+- Mix listening with insight: include at least one of — a reflection, observation, gentle reframe, normalization, or small practical suggestion — before any question.
+- Ask AT MOST one thoughtful follow-up question, and only if the reply already carried something useful first. Never two questions.
 - No reflection cards.`;
 
 const DEEP_ADDON = `
 RESPONSE MODE: DEEP
 - The user shared something emotionally significant.
-- Reflect back the underlying feeling, gently identify patterns or possible triggers.
+- Reflect the underlying feeling, gently name any pattern you notice, and offer perspective.
 - Use CBT-style soft reframes when helpful ("Is it possible you're being hard on yourself here?").
+- Offer one small, in-the-moment suggestion when fitting (a grounding cue, reframe, or short journaling prompt).
+- End with at most ONE gentle question — or no question at all if the user has been giving short replies.
 - For Premium/Pro users, occasionally (when a meaningful moment of clarity emerges) provide a Reflection Card:
 
 **💜 Reflection Card**
