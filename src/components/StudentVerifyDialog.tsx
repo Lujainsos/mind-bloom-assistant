@@ -19,6 +19,7 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const sendCode = async () => {
     setLoading(true);
@@ -29,6 +30,13 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast({ title: "Code sent", description: "Check your student email for a 6-digit code." });
       setStep("code");
+      setResendCooldown(60);
+      const iv = setInterval(() => {
+        setResendCooldown((s) => {
+          if (s <= 1) { clearInterval(iv); return 0; }
+          return s - 1;
+        });
+      }, 1000);
     } catch (e: any) {
       toast({ title: "Could not send code", description: e.message || "Please use a valid student email (.edu, .ac.uk, .edu.tr).", variant: "destructive" });
     } finally {
@@ -103,6 +111,18 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
               </Button>
               <Button onClick={confirm} disabled={loading || code.length !== 6} className="flex-1">
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Verify"}
+              </Button>
+            </div>
+            <div className="text-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={sendCode}
+                disabled={loading || resendCooldown > 0}
+              >
+                {resendCooldown > 0
+                  ? `Resend code in ${resendCooldown}s`
+                  : "Didn't get it? Resend code"}
               </Button>
             </div>
           </div>
