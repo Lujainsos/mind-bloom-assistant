@@ -293,7 +293,16 @@ const Chat = () => {
   // Auto-send initial prompt from Home page session starters
   const initialPromptSent = useRef(false);
   useEffect(() => {
-    const prompt = (location.state as { initialPrompt?: string } | null)?.initialPrompt;
+    const state = location.state as { initialPrompt?: string; openConversationId?: string } | null;
+    const prompt = state?.initialPrompt;
+    const openId = state?.openConversationId;
+    if (openId && !initialPromptSent.current) {
+      initialPromptSent.current = true;
+      setActiveConversationId(openId);
+      loadMessages(openId);
+      window.history.replaceState({}, document.title);
+      return;
+    }
     if (prompt && !initialPromptSent.current) {
       initialPromptSent.current = true;
       inputRef.current = prompt;
@@ -305,7 +314,7 @@ const Chat = () => {
         submitCurrentMessageRef.current("home prompt");
       }, 100);
     }
-  }, [location.state]);
+  }, [location.state, loadMessages]);
 
   // Time accounting handled by useUsageTracker — no per-session timer needed
 
