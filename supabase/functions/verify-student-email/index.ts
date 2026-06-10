@@ -77,6 +77,7 @@ serve(async (req) => {
           idempotencyKey: `student-verify-${userId}-${Date.now()}`,
           templateData: { code: generated },
         },
+        headers: { Authorization: authHeader },
       });
       if (sendError) {
         console.error("[student-verify] failed to enqueue email", sendError);
