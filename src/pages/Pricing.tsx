@@ -27,7 +27,7 @@ const ORDER: PlanId[] = ["free", "student", "premium", "pro"];
 
 const Pricing = () => {
   const { user } = useAuth();
-  const { profile, loading } = useProfile();
+  const { profile, loading, refetch } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [checkoutLoading, setCheckoutLoading] = useState<PlanId | null>(null);
@@ -196,9 +196,11 @@ const Pricing = () => {
       <StudentVerifyDialog
         open={studentDialogOpen}
         onOpenChange={setStudentDialogOpen}
-        onVerified={() => {
+        onVerified={async () => {
           setStudentDialogOpen(false);
-          toast({ title: "Email verified!", description: "You can now subscribe to the Student plan." });
+          toast({ title: "Email verified!", description: "Opening checkout..." });
+          await refetch();
+          handleCheckout("student");
         }}
       />
     </div>

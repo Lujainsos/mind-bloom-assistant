@@ -1,97 +1,26 @@
-## Overview
+## Goal
+After student email verification, immediately proceed to Paddle checkout. Persist verification so users never re-verify. Validate student email domain before sending the code (client + server) and show a clear error if invalid.
 
-Adding 8 features to MindEase. Given the scope, I'll group them into logical batches and build them with minimal complexity using existing stack (React + Lovable Cloud + shadcn).
+## Changes
 
-## Features & Approach
+### 1. `src/components/StudentVerifyDialog.tsx`
+- Add a shared `STUDENT_DOMAIN_RE` (matches `.edu`, `.ac.<cc>`, `.edu.<cc>`) and validate the email before calling the edge function. If invalid, show a toast: *"Please use a valid student email (.edu, .ac.uk, .edu.tr, etc.)"* and don't send.
+- Disable "Send code" button when the email doesn't match the pattern.
 
-### 1. Daily Journaling + Journal Page
-- New `journal_entries` table (user_id, prompt, content, created_at, updated_at)
-- New `/journal` page: list entries, view/edit/delete, "Today's prompt" card
-- Curated prompt list rotated daily (no AI call needed → simple)
-- Link from Home dashboard
+### 2. `src/pages/Pricing.tsx`
+- Refetch profile after verification (use `refetch` from `useProfile`) so `student_verified_email` is fresh.
+- After `onVerified`, automatically call `handleCheckout("student")` so the Paddle checkout opens immediately — no extra click.
+- Since `student_verified_email` is persisted in the DB, an already-verified user clicking "Choose Student" skips the dialog and goes straight to checkout (already the case once profile refetches).
 
-### 2. Sleep & Energy Tracker
-- Extend `mood_entries` with `sleep_hours` (numeric) and `energy_level` (1-10)
-- Add sliders to existing mood entry UI on Home
-- Display in EmotionalTimeline
+### 3. `src/hooks/useProfile.ts`
+- Already exposes `refetch` — no change needed beyond ensuring Pricing calls it on verification.
 
-### 3. Emotion Word Cloud
-- Component on Home/Profile that scans user's journal + mood notes
-- Simple frequency-based cloud using a tiny in-house renderer (no heavy lib): scaled font sizes
-- Filters out stopwords
+### 4. Server validation
+- `supabase/functions/verify-student-email/index.ts` already validates the domain on the `send` action with the same regex and returns a 400 error — no change needed. Client-side check is added as a faster UX guard.
 
-### 4. Exportable Monthly PDF Report
-- Use `jspdf` + `jspdf-autotable` (lightweight, client-side)
-- Button on Profile/Home: "Download Monthly Report"
-- Includes: mood chart (rendered as canvas → image), sleep/energy stats, journal count, top emotion words, summary insights
-
-### 5. Dark/Light Theme Toggle
-- ThemeProvider using `localStorage` + `class="dark"` on `<html>`
-- Toggle in Navbar
-- Existing CSS already uses semantic tokens — just verify dark variants in `index.css`
-
-### 6. Onboarding Tour
-- Lightweight homemade tour (no `react-joyride`): a sequence of tooltip overlays on Home dashboard's key elements
-- Triggered on first login (stored in `localStorage` flag), with "Skip" / "Next"
-
-### 7. Multi-language UI (EN / TR)
-- Install `react-i18next` + `i18next`
-- Two locale files: `en.json`, `tr.json`
-- Language switcher in Navbar
-- Translate Navbar, Home, Pricing, Login key strings (not full app — feasible scope)
-
-### 8. Therapist Resources Page
-- New `/resources` page
-- Country selector: Turkey, KKTC (North Cyprus), Sudan
-- Static curated lists per country: emergency hotlines, public mental health clinics, online directories, recommended reading
-- Link from Crisis page and Navbar
-
-## Database Migration
-
-```sql
--- Journal entries
-CREATE TABLE public.journal_entries (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
-  prompt text,
-  content text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-ALTER TABLE public.journal_entries ENABLE ROW LEVEL SECURITY;
--- RLS: users CRUD their own
--- Trigger for updated_at
-
--- Sleep & energy on mood_entries
-ALTER TABLE public.mood_entries
-  ADD COLUMN sleep_hours numeric,
-  ADD COLUMN energy_level integer;
-```
-
-## Files to Create
-- `supabase/migrations/<ts>_journal_and_wellness.sql`
-- `src/pages/Journal.tsx`
-- `src/pages/Resources.tsx`
-- `src/components/ThemeToggle.tsx`
-- `src/components/LanguageSwitcher.tsx`
-- `src/components/OnboardingTour.tsx`
-- `src/components/WordCloud.tsx`
-- `src/components/MonthlyReportButton.tsx`
-- `src/hooks/useTheme.ts`
-- `src/hooks/useJournal.ts`
-- `src/lib/journalPrompts.ts`
-- `src/lib/i18n.ts`
-- `src/locales/en.json`, `src/locales/tr.json`
-- `src/lib/resources.ts` (country resource data)
-
-## Files to Edit
-- `src/App.tsx` — new routes, ThemeProvider, i18n init
-- `src/components/Navbar.tsx` — theme toggle, language switcher, resources link
-- `src/pages/Home.tsx` — journal card, sleep/energy sliders, word cloud, tour trigger, report button
-- `src/components/EmotionalTimeline.tsx` — show sleep/energy
-- `src/index.css` — verify dark mode tokens
-- `package.json` — add `jspdf`, `react-i18next`, `i18next`
-
-## Scope Note
-
-This is a large set; I'll keep each feature simple/MVP-level and intentionally avoid heavy dependencies. Translations will cover main navigation + home; not every page string.
+## Behavior after changes
+1. User clicks "Verify student email" → dialog opens.
+2. Enters non-student email → inline error, code not sent.
+3. Enters valid student email → code sent → enters code → verified.
+4. Dialog closes, profile refetches, Paddle checkout opens automatically for the Student plan.
+5. If they close checkout without paying, the button now reads "Choose Student" (verification persisted) and clicking it goes straight to checkout — no re-verification required.

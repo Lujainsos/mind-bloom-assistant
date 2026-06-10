@@ -7,6 +7,8 @@ import { GraduationCap, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+const STUDENT_DOMAIN_RE = /\.(edu|ac)\.[a-z]{2,3}$|\.edu$/i;
+
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -22,10 +24,19 @@ const StudentVerifyDialog = ({ open, onOpenChange, onVerified }: Props) => {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   const sendCode = async () => {
+    const trimmed = email.trim();
+    if (!STUDENT_DOMAIN_RE.test(trimmed)) {
+      toast({
+        title: "Not a valid student email",
+        description: "Please use a school email ending in .edu, .ac.uk, .edu.tr, etc.",
+        variant: "destructive",
+      });
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("verify-student-email", {
-        body: { action: "send", email: email.trim() },
+        body: { action: "send", email: trimmed },
       });
       if (error || data?.error) throw new Error(data?.error || error?.message);
       toast({ title: "Code sent", description: "Check your student email for a 6-digit code." });
