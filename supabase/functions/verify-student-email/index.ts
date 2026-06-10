@@ -52,6 +52,16 @@ serve(async (req) => {
       const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
       // Invalidate any prior pending codes for this user/email
+      // SECURITY: 60s cooldown between code requests to prevent spamming / brute force prep.
+      const { data: recent } = await supabase.from("student_verifications")
+        .select("created_at").eq("user_id", userId)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (recent?.created_at && (Date.now() - new Date(recent.created_at).getTime()) < 60_000) {
+        return new Response(JSON.stringify({ error: "Please wait a minute before requesting another code." }), {
+          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       await supabase.from("student_verifications").update({ consumed_at: new Date().toISOString() })
         .eq("user_id", userId).eq("email", email).is("consumed_at", null);
 
@@ -59,10 +69,10 @@ serve(async (req) => {
         user_id: userId, email, code_hash: codeHash, expires_at: expiresAt,
       });
 
-      // TODO: send via Resend when RESEND_API_KEY is configured. For now, log for dev.
-      console.log(`[student-verify] code for ${email}: ${generated}`);
+      // SECURITY: never return the code to the client. Log server-side only until Resend is wired up.
+      console.log(`[student-verify] code generated for ${email} (user ${userId})`);
 
-      return new Response(JSON.stringify({ ok: true, dev_code: generated }), {
+      return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
