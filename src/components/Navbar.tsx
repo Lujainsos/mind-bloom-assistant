@@ -37,8 +37,8 @@ const Navbar = () => {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass-card border-b">
-      <div className="container mx-auto flex items-center justify-between h-16 px-4">
-        <Link to={user ? "/home" : "/"} className="flex items-center gap-2">
+      <div className="container mx-auto flex items-center justify-between h-16 px-3 sm:px-4 gap-2 max-w-full">
+        <Link to={user ? "/home" : "/"} className="flex items-center gap-2 min-w-0 shrink-0">
           <Heart className="h-6 w-6 text-primary fill-primary" />
           <span className="font-display font-bold text-xl text-foreground">MindEase</span>
         </Link>
@@ -67,7 +67,7 @@ const Navbar = () => {
           )}
         </div>
         {user ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3 min-w-0">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
@@ -84,11 +84,21 @@ const Navbar = () => {
                   {isAdmin && (
                     <Link to="/admin" onClick={() => setMobileOpen(false)} className="text-primary font-medium flex items-center gap-2"><Shield className="h-4 w-4" /> {t("nav.admin")}</Link>
                   )}
+                  <Link to="/profile" onClick={() => setMobileOpen(false)} className="text-foreground font-medium flex items-center gap-2"><Mail className="h-4 w-4" /> Profile</Link>
+                  <div className="flex items-center gap-2 pt-2 border-t">
+                    <LanguageSwitcher />
+                    <ThemeToggle />
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => { setMobileOpen(false); handleLogout(); }} className="font-medium gap-2 justify-start">
+                    <LogOut className="h-4 w-4" /> {t("nav.logout")}
+                  </Button>
                 </nav>
               </SheetContent>
             </Sheet>
-            <LanguageSwitcher />
-            <ThemeToggle />
+            <div className="hidden md:flex items-center gap-3">
+              <LanguageSwitcher />
+              <ThemeToggle />
+            </div>
             <HoverCard openDelay={100} closeDelay={200}>
               <HoverCardTrigger asChild>
                 <Link
@@ -125,12 +135,12 @@ const Navbar = () => {
                 </div>
               </HoverCardContent>
             </HoverCard>
-            <Button variant="ghost" size="sm" onClick={handleLogout} className="font-medium gap-1">
+            <Button variant="ghost" size="sm" onClick={handleLogout} className="hidden md:inline-flex font-medium gap-1">
               <LogOut className="h-4 w-4" /> {t("nav.logout")}
             </Button>
           </div>
         ) : (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3 min-w-0">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
@@ -143,16 +153,25 @@ const Navbar = () => {
                   <Link to="/how-it-works" onClick={() => setMobileOpen(false)} className="text-foreground font-medium">{t("nav.howItWorks")}</Link>
                   <Link to="/resources" onClick={() => setMobileOpen(false)} className="text-foreground font-medium flex items-center gap-2"><MapPin className="h-4 w-4" /> {t("nav.resources")}</Link>
                   <Link to="/crisis" onClick={() => setMobileOpen(false)} className="text-destructive font-medium flex items-center gap-2"><LifeBuoy className="h-4 w-4" /> {t("nav.crisis")}</Link>
+                  <div className="flex items-center gap-2 pt-2 border-t">
+                    <LanguageSwitcher />
+                    <ThemeToggle />
+                  </div>
+                  <Link to="/login" onClick={() => setMobileOpen(false)}>
+                    <Button variant="outline" size="sm" className="w-full font-medium">{t("nav.login")}</Button>
+                  </Link>
                 </nav>
               </SheetContent>
             </Sheet>
-            <LanguageSwitcher />
-            <ThemeToggle />
-            <Link to="/login">
+            <div className="hidden md:flex items-center gap-3">
+              <LanguageSwitcher />
+              <ThemeToggle />
+            </div>
+            <Link to="/login" className="hidden md:inline-flex">
               <Button variant="ghost" size="sm" className="font-medium">{t("nav.login")}</Button>
             </Link>
             <Link to="/login?signup=true">
-              <Button size="sm" className="font-medium">{t("nav.signup")}</Button>
+              <Button size="sm" className="font-medium whitespace-nowrap">{t("nav.signup")}</Button>
             </Link>
           </div>
         )}
