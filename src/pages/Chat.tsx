@@ -780,7 +780,7 @@ const Chat = () => {
               variant={voiceDebugOpen ? "default" : "ghost"}
               onClick={() => setVoiceDebugOpen(v => !v)}
               title="Toggle voice debug panel"
-              className="text-xs"
+              className="text-xs hidden sm:inline-flex"
             >
               🎙 Debug
             </Button>
