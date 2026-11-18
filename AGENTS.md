@@ -1,0 +1,1 @@
+- Keep chat response token budgets in the shared chat-response policy module so production and regression tests use the same limits.

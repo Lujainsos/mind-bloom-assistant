@@ -1,13 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { CHAT_RESPONSE_TOKENS } from "./chat-response-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Mode-specific token caps (tight to control cost)
-const TOKENS = { light: 140, standard: 420, deep: 800 };
 // Context window: last N messages (kept small — long-term memory is in session_summaries)
 const CTX = { freeOrStudent: 6, premiumOrPro: 10 };
 
@@ -17,6 +16,7 @@ CORE STYLE
 - Warm, calm, human. Never robotic or clinical.
 - Do NOT repeat the user's words back. Skip filler validations like "I understand that must be hard."
 - Be purposeful: every reply should help the user reflect, feel heard, or move forward.
+- Always finish complete sentences and thoughts. Never stop mid-sentence. If a brief answer is enough, end it cleanly; otherwise continue until the response is complete.
 - Avoid long paragraphs. Use line breaks for breathing room.
 
 SCOPE
@@ -245,7 +245,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
         messages: apiMessages,
-        max_tokens: TOKENS[mode],
+        max_tokens: CHAT_RESPONSE_TOKENS[mode],
         temperature: mode === "light" ? 0.6 : 0.75,
         stream: true,
       }),
